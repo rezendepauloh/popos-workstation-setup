@@ -11,6 +11,187 @@ pub struct HubExecutionRecord {
     pub body: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TestRunMetrics {
+    pub suite_key: String,
+    pub label: String,
+    pub timestamp: String,
+    pub passed: usize,
+    pub failed: usize,
+    pub ignored: usize,
+    pub succeeded: bool,
+}
+
+impl TestRunMetrics {
+    pub fn total(&self) -> usize {
+        self.passed + self.failed + self.ignored
+    }
+
+    pub fn pass_rate_percent(&self) -> f32 {
+        let active = self.passed + self.failed;
+        if active == 0 {
+            if self.succeeded { 100.0 } else { 0.0 }
+        } else {
+            (self.passed as f32 / active as f32) * 100.0
+        }
+    }
+}
+
+pub fn classify_test_suite_key(label: &str) -> Option<&'static str> {
+    let l = label.to_ascii_lowercase();
+    if l.contains("cargo test") || l.contains("suíte rust") || l.contains("suite rust") {
+        Some("hub_rust")
+    } else if l.contains("sandbox") && l.contains("docker") {
+        Some("popos_docker")
+    } else if l.contains("homelab") && (l.contains("--unit") || l.contains("unitário") || l.contains("unitario")) {
+        Some("homelab_unit")
+    } else if l.contains("homelab") && (l.contains("--integration") || l.contains("integração") || l.contains("integracao")) {
+        Some("homelab_integration")
+    } else if l.contains("homelab") && (l.contains("teste") || l.contains("suíte") || l.contains("suite")) {
+        Some("homelab_full")
+    } else if (l.contains("pop!_os") || l.contains("popos")) && (l.contains("teste") || l.contains("suíte") || l.contains("suite")) {
+        Some("popos_full")
+    } else {
+        None
+    }
+}
+
+fn extract_after_key(line: &str, key: &str) -> Option<usize> {
+    let idx = line.find(key)?;
+    let after_key = &line[idx + key.len()..];
+    let (_, rhs) = after_key.split_once(':')?;
+    rhs.trim().split_whitespace().next()?.parse::<usize>().ok()
+}
+
+pub fn parse_test_execution_metrics(rec: &HubExecutionRecord) -> Option<TestRunMetrics> {
+    let suite_key = classify_test_suite_key(&rec.label)?;
+    let mut passed = 0usize;
+    let mut failed = 0usize;
+    let mut errors = 0usize;
+    let mut ignored = 0usize;
+    let mut parsed_structured = false;
+
+    for line in rec.body.lines() {
+        let t = line.trim();
+
+        // Ignora linhas intermediárias por sub-suíte ("⏱ Tempo: 99.6ms | Rodados: 10 | Falhas: 0 | Erros: 0")
+        if t.contains("Rodados:") && t.contains("Tempo:") {
+            continue;
+        }
+
+        // Formato Homelab: "Total: 17 | Passou: 17 | Falhas: 0 | Erros: 0 | Pulados: 0"
+        if t.contains("Passou:") && t.contains("Falhas:") {
+            if let Some(v) = extract_after_key(t, "Passou") {
+                passed = v;
+                parsed_structured = true;
+            }
+            if let Some(v) = extract_after_key(t, "Falhas") {
+                failed = v;
+                parsed_structured = true;
+            }
+            if let Some(v) = extract_after_key(t, "Erros") {
+                errors = v;
+                parsed_structured = true;
+            }
+            if let Some(v) = extract_after_key(t, "Pulados").or_else(|| extract_after_key(t, "Ignorados")) {
+                ignored = v;
+            }
+            continue;
+        }
+
+        // Formato Pop!_OS: "• Sucesso Total : 44", "• Falhas : 0", "• Erros : 0", "• Ignorados : 0"
+        if t.contains("Sucesso Total") {
+            if let Some(v) = extract_after_key(t, "Sucesso Total") {
+                passed = v;
+                parsed_structured = true;
+            }
+        } else if t.contains("Falhas") && t.contains(':') {
+            if let Some(v) = extract_after_key(t, "Falhas") {
+                failed = v;
+                parsed_structured = true;
+            }
+        } else if t.contains("Erros") && t.contains(':') && !t.contains("Quedas") {
+            if let Some(v) = extract_after_key(t, "Erros") {
+                errors = v;
+                parsed_structured = true;
+            }
+        } else if t.contains("Ignorados") && t.contains(':') {
+            if let Some(v) = extract_after_key(t, "Ignorados") {
+                ignored = v;
+                parsed_structured = true;
+            }
+        } else if t.starts_with("test result:") {
+            // Rust cargo test: "test result: ok. 16 passed; 0 failed; 0 ignored; ..."
+            for part in t.split(';') {
+                let words: Vec<&str> = part.split_whitespace().collect();
+                if words.len() >= 2 {
+                    let last = *words.last().unwrap_or(&"");
+                    let prev = words[words.len() - 2];
+                    if let Ok(n) = prev.parse::<usize>() {
+                        match last {
+                            "passed" => {
+                                passed += n;
+                                parsed_structured = true;
+                            }
+                            "failed" => {
+                                failed += n;
+                                parsed_structured = true;
+                            }
+                            "ignored" => {
+                                ignored += n;
+                                parsed_structured = true;
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let total_failed = failed + errors;
+
+    if !parsed_structured {
+        for line in rec.body.lines() {
+            if line.contains("✔ PASS") || line.contains(" ... ok") {
+                passed += 1;
+            } else if line.contains("✖ FAIL") || line.contains(" ... FAILED") || line.contains("ERROR:") {
+                failed += 1;
+            }
+        }
+    }
+    let final_failed = if parsed_structured { total_failed } else { failed };
+
+    let has_nonzero_exit = rec.body.contains("FINALIZADO (código ")
+        || rec.body.contains("FALHOU")
+        || final_failed > 0;
+    let succeeded = !has_nonzero_exit
+        && (passed > 0
+            || rec.body.contains("FINALIZADO (0)")
+            || rec.body.contains("100% DE SUCESSO")
+            || rec.body.contains("Todos os testes passaram"));
+
+    let mut final_passed = passed;
+    let mut final_fail_out = final_failed;
+    if final_passed == 0 && final_fail_out == 0 {
+        if succeeded {
+            final_passed = 1;
+        } else if has_nonzero_exit {
+            final_fail_out = 1;
+        }
+    }
+
+    Some(TestRunMetrics {
+        suite_key: suite_key.to_string(),
+        label: rec.label.clone(),
+        timestamp: rec.timestamp.clone(),
+        passed: final_passed,
+        failed: final_fail_out,
+        ignored,
+        succeeded,
+    })
+}
+
 /// Parses `=== [timestamp] EXEC: label ===` blocks from `workstation-hub.log` (newest first).
 pub fn parse_hub_executions(logs_dir: &Path) -> Vec<HubExecutionRecord> {
     let active = logs_dir.join("workstation-hub.log");

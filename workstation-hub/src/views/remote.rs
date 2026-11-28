@@ -1,14 +1,140 @@
 use crate::app::{AppModel, Message};
-use crate::models::status::{HomelabNetworkMode, SamsungTarget};
-use crate::views::ui;
+use crate::models::status::{HomelabNetworkMode, NetworkHostStatus, SamsungTarget};
+use crate::views::{charts, ui};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, settings};
+
+fn find_host_status<'a>(app: &'a AppModel, label: &str) -> Option<&'a NetworkHostStatus> {
+    app.snapshot
+        .network_info
+        .hosts
+        .iter()
+        .find(|h| h.label == label)
+}
+
+fn device_status_widget<'a>(
+    app: &'a AppModel,
+    host_label: &str,
+    fallback_online: Option<bool>,
+    target_text: String,
+) -> Element<'a, Message> {
+    let net_host = find_host_status(app, host_label);
+    let (online, pill_text, pill_color) = match net_host {
+        Some(h) if h.online => (
+            true,
+            format!("Online · {}", h.latency_ms),
+            charts::color_for_latency(h.latency_val_ms, true),
+        ),
+        Some(h) => {
+            if fallback_online == Some(true) {
+                (true, "Online (TCP)".to_string(), charts::COLOR_GREEN)
+            } else {
+                (false, h.latency_ms.clone(), charts::COLOR_RED)
+            }
+        }
+        None => match fallback_online {
+            Some(true) => (true, "Online".to_string(), charts::COLOR_GREEN),
+            Some(false) => (false, "Offline".to_string(), charts::COLOR_RED),
+            None => (false, "Verificando...".to_string(), charts::COLOR_MUTED),
+        },
+    };
+
+    let hist: Vec<f32> = app
+        .telemetry
+        .host_latencies
+        .get(host_label)
+        .map(|dq| dq.iter().copied().collect())
+        .unwrap_or_default();
+    let hist_max = hist.iter().copied().fold(25.0_f32, f32::max);
+    let spark_col = if online { pill_color } else { charts::COLOR_RED };
+
+    widget::row::with_capacity(3)
+        .spacing(10)
+        .align_y(Alignment::Center)
+        .push(widget::text::caption(target_text))
+        .push(charts::sparkline(
+            hist,
+            hist_max,
+            spark_col,
+            Length::Fixed(84.0),
+            24.0,
+        ))
+        .push(charts::status_pill(pill_text, pill_color))
+        .into()
+}
 
 pub fn view(app: &AppModel) -> Element<'_, Message> {
     let space_s = cosmic::theme::spacing().space_s;
     let space_m = cosmic::theme::spacing().space_m;
     let rd = &app.snapshot.remote_devices;
+    let mode_suffix = match app.remote_network_mode {
+        HomelabNetworkMode::Local => "LAN",
+        HomelabNetworkMode::Tailscale => "Tailscale",
+    };
+
+    let win_net_label = format!("{} ({mode_suffix})", rd.win_label);
+    let android_net_label = format!("{} ({mode_suffix})", rd.android_label);
+    let tablet_net_label = format!("{} ({mode_suffix})", rd.tablet_label);
+    let tv_net_label = rd.tv_label.clone();
+    let proj_net_label = rd.projector_label.clone();
+    let ha_net_label = "Home Assistant";
+
+    let device_probes = [
+        ("Windows 11", win_net_label.as_str(), rd.win_online),
+        ("Android", android_net_label.as_str(), None),
+        ("Tablet", tablet_net_label.as_str(), None),
+        ("Smart TV", tv_net_label.as_str(), None),
+        ("Projetor", proj_net_label.as_str(), None),
+        ("Home Assistant", ha_net_label, None),
+    ];
+
+    let mut online_count = 0usize;
+    let mut mini_pills: Vec<Element<'_, Message>> = Vec::with_capacity(device_probes.len() + 1);
+    mini_pills.push(charts::status_pill(
+        if rd.rustdesk_service_active {
+            "RustDesk: Ativo"
+        } else {
+            "RustDesk: Inativo"
+        },
+        if rd.rustdesk_service_active {
+            charts::COLOR_GREEN
+        } else {
+            charts::COLOR_MUTED
+        },
+    ));
+
+    for (short_name, probe_label, fallback) in device_probes {
+        let host = find_host_status(app, probe_label);
+        let is_up = host.is_some_and(|h| h.online) || fallback == Some(true);
+        if is_up {
+            online_count += 1;
+        }
+        let col = if is_up {
+            charts::color_for_latency(host.and_then(|h| h.latency_val_ms), true)
+        } else {
+            charts::COLOR_RED
+        };
+        let label = if is_up {
+            match host.and_then(|h| h.latency_val_ms) {
+                Some(ms) => format!("{short_name} · {ms:.0}ms"),
+                None => format!("{short_name} · Online"),
+            }
+        } else {
+            format!("{short_name} · Offline")
+        };
+        mini_pills.push(charts::status_pill(label, col));
+    }
+
+    let total_devices = device_probes.len();
+    let reach_frac = online_count as f32 / total_devices as f32;
+    let reach_col = if online_count == total_devices {
+        charts::COLOR_GREEN
+    } else if online_count > 0 {
+        charts::COLOR_CYAN
+    } else {
+        charts::COLOR_RED
+    };
 
     let header = widget::row::with_capacity(4)
         .spacing(space_s)
@@ -21,20 +147,45 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 .on_press(Message::RunRemoteAction("net_scan".to_string())),
         );
 
-    let rustdesk_status = if !rd.rustdesk_installed {
-        "○ RustDesk não instalado (execute o módulo 23 para instalar v1.5.3)".to_string()
-    } else {
-        let svc = if rd.rustdesk_service_active {
-            "Serviço ativo (pronto para receber)"
-        } else {
-            "Serviço parado"
-        };
+    // Resumo visual de acessibilidade dos dispositivos remotos
+    let overview_card = charts::metric_card(
+        widget::row::with_capacity(2)
+            .spacing(14)
+            .align_y(Alignment::Center)
+            .push(charts::donut_gauge(
+                reach_frac,
+                reach_col,
+                format!("{online_count}/{total_devices}"),
+                "Online",
+                74.0,
+            ))
+            .push(
+                widget::column::with_capacity(2)
+                    .spacing(8)
+                    .width(Length::Fill)
+                    .push(widget::text::title4(format!(
+                        "Acessibilidade dos Dispositivos ({mode_suffix})"
+                    )))
+                    .push(ui::wrap_row(mini_pills)),
+            ),
+        Length::Fill,
+    );
+
+    // 1. RustDesk
+    let (rustdesk_pill_txt, rustdesk_pill_col) = if !rd.rustdesk_installed {
+        (
+            "Não instalado (execute módulo 23)".to_string(),
+            charts::COLOR_AMBER,
+        )
+    } else if rd.rustdesk_service_active {
         let id_str = if rd.rustdesk_id.is_empty() {
             "ID indisponível".to_string()
         } else {
-            format!("Seu ID: {}", rd.rustdesk_id)
+            format!("ID: {}", rd.rustdesk_id)
         };
-        format!("✔ Instalado | {svc} | {id_str}")
+        (format!("Serviço ativo · {id_str}"), charts::COLOR_GREEN)
+    } else {
+        ("Serviço parado".to_string(), charts::COLOR_RED)
     };
 
     let rustdesk_controls = ui::wrap_row(vec![
@@ -49,9 +200,13 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
 
     let rustdesk_sec = settings::section()
         .title("🖥️ RustDesk (Acesso Remoto P2P v1.5.3)")
-        .add(settings::item::builder("Status & Meu ID").control(widget::text::body(rustdesk_status)))
+        .add(
+            settings::item::builder("Status & Meu ID")
+                .control(charts::status_pill(rustdesk_pill_txt, rustdesk_pill_col)),
+        )
         .add(widget::container(rustdesk_controls).padding(4));
 
+    // 2. Windows 11 Remoto
     let win_host = match app.remote_network_mode {
         HomelabNetworkMode::Local => rd.win_lan_host.as_str(),
         HomelabNetworkMode::Tailscale => {
@@ -62,13 +217,12 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
             }
         }
     };
-    let win_status = match rd.win_online {
-        None => format!(
-            "Host: {} (Configure REMOTE_WIN_* na aba Configurações -> .env)",
-            if win_host.is_empty() { "não configurado" } else { win_host }
-        ),
-        Some(true) => format!("✔ Online ({}@{win_host})", rd.win_user),
-        Some(false) => format!("○ Offline/Inacessível ({}@{win_host})", rd.win_user),
+    let win_target = if win_host.is_empty() {
+        "não configurado (.env)".to_string()
+    } else if rd.win_user.is_empty() {
+        win_host.to_string()
+    } else {
+        format!("{}@{win_host}", rd.win_user)
     };
 
     let win_btns = ui::wrap_row(vec![
@@ -84,9 +238,15 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
 
     let win_sec = settings::section()
         .title(format!("💻 {} (Windows 11)", rd.win_label))
-        .add(settings::item::builder("Estado").control(widget::text::body(win_status)))
+        .add(settings::item::builder("Estado & Latência").control(device_status_widget(
+            app,
+            &win_net_label,
+            rd.win_online,
+            win_target,
+        )))
         .add(widget::container(win_btns).padding(4));
 
+    // 3. Android Smartphone
     let android_host = match app.remote_network_mode {
         HomelabNetworkMode::Local => rd.android_lan_host.as_str(),
         HomelabNetworkMode::Tailscale => {
@@ -98,9 +258,9 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         }
     };
     let android_info = if android_host.is_empty() {
-        "Configure REMOTE_ANDROID_LAN_HOST na aba Configurações -> .env".to_string()
+        "Configure REMOTE_ANDROID_LAN_HOST no .env".to_string()
     } else {
-        format!("Alvo ADB: {android_host}:{}", rd.android_port)
+        format!("ADB: {android_host}:{}", rd.android_port)
     };
 
     let android_btns = ui::wrap_row(vec![
@@ -113,9 +273,15 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
 
     let android_sec = settings::section()
         .title(format!("📱 {} (ADB Wi-Fi + scrcpy)", rd.android_label))
-        .add(settings::item::builder("Destino").control(widget::text::body(android_info)))
+        .add(settings::item::builder("Destino & Acesso").control(device_status_widget(
+            app,
+            &android_net_label,
+            None,
+            android_info,
+        )))
         .add(widget::container(android_btns).padding(4));
 
+    // 4. Tablet Android
     let tablet_host = match app.remote_network_mode {
         HomelabNetworkMode::Local => rd.tablet_lan_host.as_str(),
         HomelabNetworkMode::Tailscale => {
@@ -127,9 +293,9 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         }
     };
     let tablet_info = if tablet_host.is_empty() {
-        "Configure REMOTE_TABLET_ANDROID_LAN_HOST na aba Configurações -> .env".to_string()
+        "Configure REMOTE_TABLET_ANDROID_LAN_HOST no .env".to_string()
     } else {
-        format!("Alvo ADB: {tablet_host}:{}", rd.tablet_port)
+        format!("ADB: {tablet_host}:{}", rd.tablet_port)
     };
 
     let tablet_btns = ui::wrap_row(vec![
@@ -142,25 +308,34 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
 
     let tablet_sec = settings::section()
         .title(format!("📲 {} (ADB Wi-Fi + scrcpy)", rd.tablet_label))
-        .add(settings::item::builder("Destino").control(widget::text::body(tablet_info)))
+        .add(settings::item::builder("Destino & Acesso").control(device_status_widget(
+            app,
+            &tablet_net_label,
+            None,
+            tablet_info,
+        )))
         .add(widget::container(tablet_btns).padding(4));
 
+    // 5. Smart TV & Projetor Samsung
     let tv_sec = samsung_card(
+        app,
         format!("📺 {} (Tizen LAN + WoL)", rd.tv_label),
+        &tv_net_label,
         &rd.tv_ip,
         "Configure REMOTE_TV_IP no .env",
         SamsungTarget::Tv,
-        space_s,
     );
 
     let projector_sec = samsung_card(
+        app,
         format!("📽️ {} (Tizen LAN + WoL)", rd.projector_label),
+        &proj_net_label,
         &rd.projector_ip,
         "Configure REMOTE_PROJECTOR_IP no .env",
         SamsungTarget::Projector,
-        space_s,
     );
 
+    // 6. Alexa / Home Assistant & Apple
     let alexa_ctrl = ui::wrap_row(vec![
         widget::text_input("Falar na Alexa (TTS via Home Assistant)...", &app.alexa_tts_input)
             .on_input(Message::AlexaTtsInputChanged)
@@ -180,22 +355,28 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 } else {
                     "Preencha HA_URL e HA_TOKEN em Configurações -> .env para enviar rotinas/TTS."
                 })
-                .control(widget::text::caption(if rd.ha_configured {
-                    "Configurado"
-                } else {
-                    "Não configurado"
-                })),
+                .control(device_status_widget(
+                    app,
+                    ha_net_label,
+                    if rd.ha_configured { None } else { Some(false) },
+                    if rd.ha_configured {
+                        "API Configurada".to_string()
+                    } else {
+                        "Não configurado".to_string()
+                    },
+                )),
         )
         .add(widget::container(alexa_ctrl).padding(4))
         .add(
             settings::item::builder("iPhone & iPad (iOS / iPadOS)")
                 .description("Por restrição da Apple, não há SSH/RDP ou limpeza remota via rede. Use 'Escanear Rede' para presença mDNS, LocalSend para arquivos ou cabo USB (libimobiledevice) para backups.")
-                .control(widget::text::caption("Somente mDNS / LocalSend / USB")),
+                .control(charts::status_pill("mDNS / LocalSend / USB", charts::COLOR_MUTED)),
         );
 
-    let col = widget::column::with_capacity(8)
+    let col = widget::column::with_capacity(9)
         .spacing(space_m)
         .push(header)
+        .push(overview_card)
         .push(rustdesk_sec)
         .push(win_sec)
         .push(android_sec)
@@ -208,11 +389,12 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
 }
 
 fn samsung_card<'a>(
+    app: &'a AppModel,
     title: String,
+    probe_label: &str,
     ip: &'a str,
     empty_hint: &'static str,
     target: SamsungTarget,
-    _space_s: u16,
 ) -> settings::Section<'a, Message> {
     let btns = ui::wrap_row(vec![
         ui::btn_standard("Status API", Message::RunSamsungTargetAction(target, "status".to_string())).into(),
@@ -225,13 +407,20 @@ fn samsung_card<'a>(
         ui::btn_standard("Source", Message::RunSamsungTargetAction(target, "KEY_SOURCE".to_string())).into(),
     ]);
 
+    let target_str = if ip.is_empty() {
+        empty_hint.to_string()
+    } else {
+        ip.to_string()
+    };
+
     settings::section()
         .title(title)
-        .add(settings::item::builder("Endereço").control(widget::text::caption(if ip.is_empty() {
-            empty_hint
-        } else {
-            ip
-        })))
+        .add(settings::item::builder("Endereço & Acesso").control(device_status_widget(
+            app,
+            probe_label,
+            None,
+            target_str,
+        )))
         .add(widget::container(btns).padding(4))
 }
 

@@ -178,7 +178,7 @@ pub fn build_vpn_mpms_command(otp: &str, pass: &str, workdir: &Path) -> CommandS
         program: "/usr/bin/bash".to_string(),
         args: vec![
             "-c".to_string(),
-            "printf '%s\\n%s\\n' \"$1\" \"$2\" | sudo /usr/local/sbin/openfortivpn-mpms-helper".to_string(),
+            "if [ -x /usr/local/bin/vpn-mpms ]; then VPN_INPUT_OTP=\"$1\" VPN_INPUT_PASS=\"$2\" exec /usr/local/bin/vpn-mpms; else printf '%s\\n%s\\n' \"$1\" \"$2\" | sudo /usr/local/sbin/openfortivpn-mpms-helper; fi".to_string(),
             "_".to_string(),
             otp.to_string(),
             pass.to_string(),

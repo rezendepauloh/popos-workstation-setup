@@ -1,6 +1,6 @@
 use crate::app::{AppModel, Message};
-use crate::views::ui;
 use crate::models::status::{PanelAppletInfo, PanelSegment};
+use crate::views::{charts, ui};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, icon, settings};
@@ -97,6 +97,56 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         .push(widget::text::title2("Painel Superior & Bandeja (Tray)"))
         .push(widget::space::horizontal())
         .push(widget::button::standard("Atualizar Ícones").on_press(Message::RefreshSnapshot));
+
+    let total_applets = info.applets.len();
+    let start_cnt = info.applets.iter().filter(|a| a.segment == PanelSegment::Start).count();
+    let center_cnt = info.applets.iter().filter(|a| a.segment == PanelSegment::Center).count();
+    let end_cnt = info.applets.iter().filter(|a| a.segment == PanelSegment::End).count();
+    let visible_cnt = start_cnt + center_cnt + end_cnt;
+    let vis_frac = if total_applets > 0 {
+        visible_cnt as f32 / total_applets as f32
+    } else {
+        0.0
+    };
+    let active_ind = info.managed_indicators.iter().filter(|i| i.active).count();
+    let total_ind = info.managed_indicators.len();
+
+    let summary_card = charts::metric_card(
+        widget::row::with_capacity(2)
+            .spacing(14)
+            .align_y(Alignment::Center)
+            .push(charts::donut_gauge(
+                vis_frac,
+                charts::COLOR_PURPLE,
+                format!("{visible_cnt}/{total_applets}"),
+                "Visíveis",
+                72.0,
+            ))
+            .push(
+                widget::column::with_capacity(2)
+                    .spacing(6)
+                    .width(Length::Fill)
+                    .push(widget::text::title4("Distribuição do Painel & Bandeja"))
+                    .push(ui::wrap_row(vec![
+                        charts::status_pill(format!("Início: {start_cnt}"), charts::COLOR_CYAN),
+                        charts::status_pill(format!("Centro: {center_cnt}"), charts::COLOR_BLUE),
+                        charts::status_pill(format!("Fim: {end_cnt}"), charts::COLOR_PURPLE),
+                        charts::status_pill(
+                            format!("Tray Ativos: {}", info.tray_items.len()),
+                            charts::COLOR_GREEN,
+                        ),
+                        charts::status_pill(
+                            format!("Indicadores: {active_ind}/{total_ind}"),
+                            if active_ind == total_ind && total_ind > 0 {
+                                charts::COLOR_GREEN
+                            } else {
+                                charts::COLOR_AMBER
+                            },
+                        ),
+                    ])),
+            ),
+        Length::Fill,
+    );
 
     // 1. Visual strip of active Tray Icons (with real colorful icons)
     let mut tray_strip = widget::row::with_capacity(12)
@@ -258,9 +308,10 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         ));
     }
 
-    let content = widget::column::with_capacity(8)
+    let content = widget::column::with_capacity(9)
         .spacing(16)
         .push(header)
+        .push(summary_card)
         .push(strip_sec)
         .push(managed_sec)
         .push(sni_sec)

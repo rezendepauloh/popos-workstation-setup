@@ -575,3 +575,169 @@ fn test_parse_onedrive_sync_status_and_winapps_view() {
     assert!(winapps_view.contains("ui::page_scroll"));
     assert!(winapps_view.contains("ui::wrap_row"));
 }
+
+#[test]
+fn test_telemetry_parsers_and_ring_buffer_history() {
+    use workstation_hub::models::status::{
+        FastTelemetrySample, NetworkHostStatus, TelemetryHistory,
+    };
+    use workstation_hub::services::probe_service::{
+        parse_human_size_bytes, parse_proc_net_dev, parse_proc_stat_cpu,
+    };
+    use workstation_hub::views::charts::{format_bytes, format_rate_kib};
+
+    // Human-readable size parser (Docker df format)
+    assert_eq!(parse_human_size_bytes("0B"), 0);
+    assert_eq!(parse_human_size_bytes("1.5GB (50%)"), 1_500_000_000);
+    assert_eq!(parse_human_size_bytes("512MB"), 512_000_000);
+    assert_eq!(parse_human_size_bytes("2GiB"), 2 * 1_073_741_824);
+
+    // /proc/stat CPU parser
+    let stat_sample = "cpu  100 20 30 800 50 0 0 0 0 0\ncpu0 50 10 15 400 25 0 0 0 0 0\n";
+    let (busy, total) = parse_proc_stat_cpu(stat_sample).expect("should parse cpu line");
+    assert_eq!(total, 1000);
+    assert_eq!(busy, 150);
+
+    // /proc/net/dev parser (excludes lo, veth, docker, br-)
+    let net_sample = "\
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 999999       10    0    0    0     0          0         0 999999       10    0    0    0     0       0          0
+  enp5s0: 102400    100    0    0    0     0          0         0  20480       50    0    0    0     0       0          0
+docker0: 500000      50    0    0    0     0          0         0 500000       50    0    0    0     0       0          0
+veth123: 123456      12    0    0    0     0          0         0 123456       12    0    0    0     0       0          0
+  wlan0:  10240      10    0    0    0     0          0         0   4096       10    0    0    0     0       0          0
+";
+    let (rx, tx) = parse_proc_net_dev(net_sample);
+    assert_eq!(rx, 112_640);
+    assert_eq!(tx, 24_576);
+
+    // Ring-buffer cap & clamping
+    let mut hist = TelemetryHistory::new(12);
+    for i in 0..20 {
+        hist.push_sample(&FastTelemetrySample {
+            cpu_percent: (i * 10) as f32,
+            ram_percent: 55.5,
+            gpu_detected: true,
+            gpu_util_percent: 40.0,
+            gpu_temp_c: Some(61.0),
+            cpu_temp_c: Some(52.0),
+            net_rx_kib_s: 128.0,
+            net_tx_kib_s: 32.0,
+            ..Default::default()
+        });
+    }
+    assert_eq!(hist.cpu_pct.len(), 12);
+    assert_eq!(*hist.cpu_pct.back().unwrap(), 100.0);
+    assert_eq!(hist.gpu_util_pct.len(), 12);
+    assert_eq!(hist.net_rx_kib_s.len(), 12);
+
+    hist.push_network_latencies(&[NetworkHostStatus {
+        label: "Gateway".to_string(),
+        host: "192.168.0.1".to_string(),
+        network_type: "LAN".to_string(),
+        online: true,
+        latency_ms: "1.2 ms".to_string(),
+        latency_val_ms: Some(1.2),
+    }]);
+    assert_eq!(hist.host_latencies.get("Gateway").unwrap().len(), 1);
+
+    // Chart formatting helpers
+    assert_eq!(format_rate_kib(0.5), "512 B/s");
+    assert_eq!(format_rate_kib(42.5), "42.5 KB/s");
+    assert_eq!(format_rate_kib(2048.0), "2.00 MB/s");
+    assert_eq!(format_bytes(1024 * 1024 * 1024), "1.00 GB");
+}
+
+#[test]
+fn test_homelab_telemetry_and_http_status_parsers() {
+    use workstation_hub::models::status::{
+        HomelabServiceHealth, ServiceHealthState, TelemetryHistory,
+    };
+    use workstation_hub::services::probe_service::{
+        parse_homelab_telemetry_output, parse_http_status_code,
+    };
+
+    assert_eq!(parse_http_status_code("HTTP/1.1 200 OK\r\nServer: nginx"), Some(200));
+    assert_eq!(parse_http_status_code("HTTP/1.0 502 Bad Gateway\r\n"), Some(502));
+    assert_eq!(parse_http_status_code("not-http"), None);
+
+    let sample_ssh = "\
+LOAD|1.20|4
+MEM|16777216|8388608
+TEMP|48500
+DISK|/|45G|120G|75G|38%
+DISK|/mnt/disk1|620G|930G|310G|67%
+DOCKER|28|26|immich_ml,jellyfin
+";
+    let tel = parse_homelab_telemetry_output(sample_ssh);
+    assert!(tel.online);
+    assert!((tel.cpu_percent - 30.0).abs() < 0.1);
+    assert_eq!(tel.cpu_temp_c, Some(48.5));
+    assert!((tel.ram_percent - 50.0).abs() < 0.1);
+    assert_eq!(tel.disks.len(), 2);
+    assert_eq!(tel.disks[1].mount_point, "/mnt/disk1");
+    assert_eq!(tel.disks[1].used_percent, 67.0);
+    assert_eq!(tel.containers_total, 28);
+    assert_eq!(tel.containers_running, 26);
+    assert_eq!(tel.containers_unhealthy, vec!["immich_ml", "jellyfin"]);
+
+    let mut hist = TelemetryHistory::default();
+    hist.push_homelab_snapshot(
+        &tel,
+        &[HomelabServiceHealth {
+            name: "Immich Fotos".to_string(),
+            subdomain: "fotos".to_string(),
+            port: 2283,
+            state: ServiceHealthState::Online,
+            http_status: Some(200),
+            latency_ms: Some(12.5),
+            detail: "200 · 12 ms".to_string(),
+        }],
+    );
+    assert_eq!(hist.homelab_cpu_pct.len(), 1);
+    assert_eq!(hist.homelab_service_latencies.get("fotos").unwrap().len(), 1);
+}
+
+#[test]
+fn test_parse_test_execution_metrics_python_and_rust() {
+    use workstation_hub::services::log_service::{
+        HubExecutionRecord, parse_test_execution_metrics,
+    };
+
+    let py_rec = HubExecutionRecord {
+        timestamp: "2026-11-28 11:00:00".to_string(),
+        label: "Suíte de Testes Pop!_OS".to_string(),
+        body: "Sucesso Total : 42\nFalhas : 2\nErros : 0\nIgnorados : 1\n".to_string(),
+    };
+    let py_m = parse_test_execution_metrics(&py_rec).expect("should parse python test run");
+    assert_eq!(py_m.suite_key, "popos_full");
+    assert_eq!(py_m.passed, 42);
+    assert_eq!(py_m.failed, 2);
+    assert_eq!(py_m.ignored, 1);
+    assert!(!py_m.succeeded);
+
+    let rust_rec = HubExecutionRecord {
+        timestamp: "2026-11-28 11:05:00".to_string(),
+        label: "Suíte Rust (workstation-hub cargo test)".to_string(),
+        body: "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured\n".to_string(),
+    };
+    let rust_m = parse_test_execution_metrics(&rust_rec).expect("should parse rust test run");
+    assert_eq!(rust_m.suite_key, "hub_rust");
+    assert_eq!(rust_m.passed, 16);
+    assert_eq!(rust_m.failed, 0);
+    assert!(rust_m.succeeded);
+    assert!((rust_m.pass_rate_percent() - 100.0).abs() < 0.01);
+
+    let hl_rec = HubExecutionRecord {
+        timestamp: "2026-11-28 12:08:00".to_string(),
+        label: "Testes Homelab Completo (umbrelos-scripts)".to_string(),
+        body: "⏱ Tempo: 99.6ms | Rodados: 10 | Falhas: 0 | Erros: 0\n✔ SUCESSO: Todos os testes passaram perfeitamente!\nTotal: 17 | Passou: 17 | Falhas: 0 | Erros: 0\n".to_string(),
+    };
+    let hl_m = parse_test_execution_metrics(&hl_rec).expect("should parse homelab test run");
+    assert_eq!(hl_m.suite_key, "homelab_full");
+    assert_eq!(hl_m.passed, 17);
+    assert_eq!(hl_m.failed, 0);
+    assert!(hl_m.succeeded);
+    assert!((hl_m.pass_rate_percent() - 100.0).abs() < 0.01);
+}

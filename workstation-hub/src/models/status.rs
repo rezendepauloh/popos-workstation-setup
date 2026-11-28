@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -20,6 +20,48 @@ pub enum HomelabAddressMode {
     #[default]
     Dns,
     Ip,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HomelabServiceFilter {
+    #[default]
+    All,
+    Online,
+    Attention,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ServiceHealthState {
+    Online,
+    Attention,
+    #[default]
+    Offline,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct HomelabServiceHealth {
+    pub name: String,
+    pub subdomain: String,
+    pub port: u16,
+    pub state: ServiceHealthState,
+    pub http_status: Option<u16>,
+    pub latency_ms: Option<f32>,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct HomelabServerTelemetry {
+    pub online: bool,
+    pub load_1m: f32,
+    pub cpu_percent: f32,
+    pub cpu_temp_c: Option<f32>,
+    pub ram_used_gib: f32,
+    pub ram_total_gib: f32,
+    pub ram_percent: f32,
+    pub containers_running: usize,
+    pub containers_total: usize,
+    pub containers_unhealthy: Vec<String>,
+    pub disks: Vec<DiskUsageInfo>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -81,22 +123,220 @@ pub struct DockerImageUpdateInfo {
 }
 
 #[derive(Debug, Clone, Default)]
+pub struct DockerDfEntry {
+    pub kind: String,
+    pub total_count: u64,
+    pub active_count: u64,
+    pub size_bytes: u64,
+    pub size_str: String,
+    pub reclaimable_bytes: u64,
+    pub reclaimable_str: String,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct DockerSystemInfo {
     pub daemon_active: bool,
     pub containers: Vec<DockerContainerInfo>,
     pub df_lines: Vec<String>,
+    pub df_entries: Vec<DockerDfEntry>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DiskUsageInfo {
+    pub mount_point: String,
+    pub used_str: String,
+    pub size_str: String,
+    pub avail_str: String,
+    pub used_percent: f32,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RcloneMountInfo {
+    pub label: String,
+    pub mounted: bool,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct SystemHardwareInfo {
     pub cpu_load: String,
-    pub ram_summary: String,
+    pub cpu_load_1m: f32,
+    pub cpu_percent: f32,
     pub cpu_temp: String,
+    pub cpu_temp_c: Option<f32>,
+    pub ram_summary: String,
+    pub ram_used_gib: f32,
+    pub ram_total_gib: f32,
+    pub ram_avail_gib: f32,
+    pub ram_percent: f32,
+    pub swap_used_gib: f32,
+    pub swap_total_gib: f32,
+    pub swap_percent: f32,
     pub gpu_summary: String,
+    pub gpu_detected: bool,
+    pub gpu_name: String,
+    pub gpu_util_percent: f32,
+    pub gpu_temp_c: Option<f32>,
+    pub gpu_vram_used_mib: f32,
+    pub gpu_vram_total_mib: f32,
+    pub net_rx_kib_s: f32,
+    pub net_tx_kib_s: f32,
+    pub vpn_mpms_rx_kib_s: f32,
+    pub vpn_mpms_tx_kib_s: f32,
+    pub vpn_ts_rx_kib_s: f32,
+    pub vpn_ts_tx_kib_s: f32,
     pub disks: Vec<String>,
+    pub disk_entries: Vec<DiskUsageInfo>,
     pub rclone_status: Vec<String>,
+    pub rclone_entries: Vec<RcloneMountInfo>,
     pub sunshine_active: bool,
     pub homelab_backup_summary: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct FastTelemetrySample {
+    pub cpu_percent: f32,
+    pub cpu_load_1m: f32,
+    pub cpu_load_text: String,
+    pub cpu_temp_c: Option<f32>,
+    pub ram_used_gib: f32,
+    pub ram_total_gib: f32,
+    pub ram_avail_gib: f32,
+    pub ram_percent: f32,
+    pub ram_summary: String,
+    pub swap_used_gib: f32,
+    pub swap_total_gib: f32,
+    pub swap_percent: f32,
+    pub gpu_detected: bool,
+    pub gpu_name: String,
+    pub gpu_util_percent: f32,
+    pub gpu_temp_c: Option<f32>,
+    pub gpu_vram_used_mib: f32,
+    pub gpu_vram_total_mib: f32,
+    pub gpu_summary: String,
+    pub net_rx_kib_s: f32,
+    pub net_tx_kib_s: f32,
+    pub vpn_mpms_rx_kib_s: f32,
+    pub vpn_mpms_tx_kib_s: f32,
+    pub vpn_ts_rx_kib_s: f32,
+    pub vpn_ts_tx_kib_s: f32,
+    pub vpn_mpms_ip: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TelemetryHistory {
+    pub max_points: usize,
+    pub cpu_pct: VecDeque<f32>,
+    pub cpu_temp_c: VecDeque<f32>,
+    pub ram_pct: VecDeque<f32>,
+    pub gpu_util_pct: VecDeque<f32>,
+    pub gpu_temp_c: VecDeque<f32>,
+    pub net_rx_kib_s: VecDeque<f32>,
+    pub net_tx_kib_s: VecDeque<f32>,
+    pub vpn_mpms_rx_kib_s: VecDeque<f32>,
+    pub vpn_mpms_tx_kib_s: VecDeque<f32>,
+    pub vpn_ts_rx_kib_s: VecDeque<f32>,
+    pub vpn_ts_tx_kib_s: VecDeque<f32>,
+    pub host_latencies: HashMap<String, VecDeque<f32>>,
+    pub homelab_cpu_pct: VecDeque<f32>,
+    pub homelab_ram_pct: VecDeque<f32>,
+    pub homelab_service_latencies: HashMap<String, VecDeque<f32>>,
+}
+
+impl Default for TelemetryHistory {
+    fn default() -> Self {
+        Self::new(60)
+    }
+}
+
+impl TelemetryHistory {
+    pub fn new(max_points: usize) -> Self {
+        Self {
+            max_points: max_points.max(10),
+            cpu_pct: VecDeque::with_capacity(max_points),
+            cpu_temp_c: VecDeque::with_capacity(max_points),
+            ram_pct: VecDeque::with_capacity(max_points),
+            gpu_util_pct: VecDeque::with_capacity(max_points),
+            gpu_temp_c: VecDeque::with_capacity(max_points),
+            net_rx_kib_s: VecDeque::with_capacity(max_points),
+            net_tx_kib_s: VecDeque::with_capacity(max_points),
+            vpn_mpms_rx_kib_s: VecDeque::with_capacity(max_points),
+            vpn_mpms_tx_kib_s: VecDeque::with_capacity(max_points),
+            vpn_ts_rx_kib_s: VecDeque::with_capacity(max_points),
+            vpn_ts_tx_kib_s: VecDeque::with_capacity(max_points),
+            host_latencies: HashMap::new(),
+            homelab_cpu_pct: VecDeque::with_capacity(30),
+            homelab_ram_pct: VecDeque::with_capacity(30),
+            homelab_service_latencies: HashMap::new(),
+        }
+    }
+
+    fn push_ring(buf: &mut VecDeque<f32>, val: f32, max_len: usize) {
+        if buf.len() >= max_len {
+            buf.pop_front();
+        }
+        buf.push_back(if val.is_finite() { val.max(0.0) } else { 0.0 });
+    }
+
+    pub fn push_sample(&mut self, s: &FastTelemetrySample) {
+        Self::push_ring(&mut self.cpu_pct, s.cpu_percent.clamp(0.0, 100.0), self.max_points);
+        if let Some(t) = s.cpu_temp_c {
+            Self::push_ring(&mut self.cpu_temp_c, t, self.max_points);
+        }
+        Self::push_ring(&mut self.ram_pct, s.ram_percent.clamp(0.0, 100.0), self.max_points);
+        if s.gpu_detected {
+            Self::push_ring(
+                &mut self.gpu_util_pct,
+                s.gpu_util_percent.clamp(0.0, 100.0),
+                self.max_points,
+            );
+            if let Some(t) = s.gpu_temp_c {
+                Self::push_ring(&mut self.gpu_temp_c, t, self.max_points);
+            }
+        }
+        Self::push_ring(&mut self.net_rx_kib_s, s.net_rx_kib_s, self.max_points);
+        Self::push_ring(&mut self.net_tx_kib_s, s.net_tx_kib_s, self.max_points);
+        Self::push_ring(&mut self.vpn_mpms_rx_kib_s, s.vpn_mpms_rx_kib_s, self.max_points);
+        Self::push_ring(&mut self.vpn_mpms_tx_kib_s, s.vpn_mpms_tx_kib_s, self.max_points);
+        Self::push_ring(&mut self.vpn_ts_rx_kib_s, s.vpn_ts_rx_kib_s, self.max_points);
+        Self::push_ring(&mut self.vpn_ts_tx_kib_s, s.vpn_ts_tx_kib_s, self.max_points);
+    }
+
+    pub fn push_network_latencies(&mut self, hosts: &[NetworkHostStatus]) {
+        for h in hosts {
+            let entry = self
+                .host_latencies
+                .entry(h.label.clone())
+                .or_insert_with(|| VecDeque::with_capacity(24));
+            let val = if h.online {
+                h.latency_val_ms.unwrap_or(0.0)
+            } else {
+                0.0
+            };
+            Self::push_ring(entry, val, 24);
+        }
+    }
+
+    pub fn push_homelab_snapshot(
+        &mut self,
+        tel: &HomelabServerTelemetry,
+        services: &[HomelabServiceHealth],
+    ) {
+        if tel.online {
+            Self::push_ring(&mut self.homelab_cpu_pct, tel.cpu_percent.clamp(0.0, 100.0), 30);
+            Self::push_ring(&mut self.homelab_ram_pct, tel.ram_percent.clamp(0.0, 100.0), 30);
+        }
+        for svc in services {
+            let entry = self
+                .homelab_service_latencies
+                .entry(svc.subdomain.clone())
+                .or_insert_with(|| VecDeque::with_capacity(24));
+            let val = match svc.state {
+                ServiceHealthState::Offline => 0.0,
+                _ => svc.latency_ms.unwrap_or(1.0),
+            };
+            Self::push_ring(entry, val, 24);
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -106,6 +346,7 @@ pub struct NetworkHostStatus {
     pub network_type: String,
     pub online: bool,
     pub latency_ms: String,
+    pub latency_val_ms: Option<f32>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -203,6 +444,8 @@ pub struct SystemSnapshot {
     pub homelab_tailscale_host: String,
     pub homelab_domain: String,
     pub homelab_user: String,
+    pub homelab_telemetry: HomelabServerTelemetry,
+    pub homelab_services: Vec<HomelabServiceHealth>,
     pub vpn_mpms_ip: Option<String>,
     pub tailscale_ip: Option<String>,
     pub remote_devices: RemoteDevicesInfo,

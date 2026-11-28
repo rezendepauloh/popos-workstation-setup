@@ -1,20 +1,338 @@
+use crate::models::catalog::{HOMELAB_WEB_SERVICES, HomelabWebService};
 use crate::models::status::{
-    DockerContainerInfo, DockerImageUpdateInfo, DockerSystemInfo, DockerUpdateState, HubPaths,
-    NetworkHostStatus, NetworkMonitorInfo, RemoteDevicesInfo, SystemHardwareInfo, SystemSnapshot,
-    TailscalePeerStatus, WinAppsInfo,
+    DiskUsageInfo, DockerContainerInfo, DockerDfEntry, DockerImageUpdateInfo, DockerSystemInfo,
+    DockerUpdateState, FastTelemetrySample, HomelabServerTelemetry, HomelabServiceHealth,
+    HubPaths, NetworkHostStatus, NetworkMonitorInfo, RcloneMountInfo, RemoteDevicesInfo,
+    ServiceHealthState, SystemHardwareInfo, SystemSnapshot, TailscalePeerStatus, WinAppsInfo,
 };
 use crate::services::env_service::read_env_map;
 use crate::services::progress_service::read_completed_flags;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
+
+#[derive(Debug, Clone, Copy)]
+struct CpuTimes {
+    busy: u64,
+    total: u64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct NetCounters {
+    rx_bytes: u64,
+    tx_bytes: u64,
+    mpms_rx: u64,
+    mpms_tx: u64,
+    ts_rx: u64,
+    ts_tx: u64,
+    at: Instant,
+}
+
+static LAST_CPU_TIMES: OnceLock<Mutex<Option<CpuTimes>>> = OnceLock::new();
+static LAST_NET_COUNTERS: OnceLock<Mutex<Option<NetCounters>>> = OnceLock::new();
+
+pub fn parse_human_size_bytes(raw: &str) -> u64 {
+    let token = raw
+        .trim()
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(|c: char| c == ',' || c == ';');
+    if token.is_empty() || token == "0B" || token == "0" {
+        return 0;
+    }
+    let split_idx = token
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(token.len());
+    let num: f64 = token[..split_idx].parse().unwrap_or(0.0);
+    let unit = token[split_idx..].trim().to_ascii_lowercase();
+    let mult: f64 = match unit.as_str() {
+        "" | "b" => 1.0,
+        "kb" | "k" => 1_000.0,
+        "kib" => 1_024.0,
+        "mb" | "m" => 1_000_000.0,
+        "mib" => 1_048_576.0,
+        "gb" | "g" => 1_000_000_000.0,
+        "gib" => 1_073_741_824.0,
+        "tb" | "t" => 1_000_000_000_000.0,
+        "tib" => 1_099_511_627_776.0,
+        _ => 1.0,
+    };
+    (num * mult).max(0.0) as u64
+}
+
+pub fn parse_proc_stat_cpu(content: &str) -> Option<(u64, u64)> {
+    let line = content.lines().find(|l| l.starts_with("cpu "))?;
+    let vals: Vec<u64> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|v| v.parse::<u64>().ok())
+        .collect();
+    if vals.len() < 4 {
+        return None;
+    }
+    let idle = vals[3].saturating_add(*vals.get(4).unwrap_or(&0));
+    let total: u64 = vals.iter().copied().sum();
+    let busy = total.saturating_sub(idle);
+    Some((busy, total))
+}
+
+pub fn parse_proc_net_dev(content: &str) -> (u64, u64) {
+    let mut rx_total = 0u64;
+    let mut tx_total = 0u64;
+    for line in content.lines().skip(2) {
+        let Some((iface_raw, rest)) = line.split_once(':') else {
+            continue;
+        };
+        let iface = iface_raw.trim();
+        if iface == "lo"
+            || iface.starts_with("veth")
+            || iface.starts_with("br-")
+            || iface.starts_with("docker")
+            || iface.starts_with("virbr")
+        {
+            continue;
+        }
+        let cols: Vec<u64> = rest
+            .split_whitespace()
+            .filter_map(|v| v.parse::<u64>().ok())
+            .collect();
+        if cols.len() >= 9 {
+            rx_total = rx_total.saturating_add(cols[0]);
+            tx_total = tx_total.saturating_add(cols[8]);
+        }
+    }
+    (rx_total, tx_total)
+}
+
+fn read_cpu_percent() -> f32 {
+    let Ok(content) = fs::read_to_string("/proc/stat") else {
+        return 0.0;
+    };
+    let Some((busy, total)) = parse_proc_stat_cpu(&content) else {
+        return 0.0;
+    };
+    let lock = LAST_CPU_TIMES.get_or_init(|| Mutex::new(None));
+    let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let pct = if let Some(prev) = *guard {
+        let d_busy = busy.saturating_sub(prev.busy);
+        let d_total = total.saturating_sub(prev.total);
+        if d_total > 0 {
+            ((d_busy as f64 / d_total as f64) * 100.0) as f32
+        } else {
+            0.0
+        }
+    } else {
+        0.0
+    };
+    *guard = Some(CpuTimes { busy, total });
+    pct.clamp(0.0, 100.0)
+}
+
+fn parse_iface_net_dev(content: &str, prefix: &str) -> (u64, u64) {
+    let mut rx = 0u64;
+    let mut tx = 0u64;
+    for line in content.lines().skip(2) {
+        let Some((iface_raw, rest)) = line.split_once(':') else {
+            continue;
+        };
+        if !iface_raw.trim().starts_with(prefix) {
+            continue;
+        }
+        let cols: Vec<u64> = rest
+            .split_whitespace()
+            .filter_map(|v| v.parse::<u64>().ok())
+            .collect();
+        if cols.len() >= 9 {
+            rx = rx.saturating_add(cols[0]);
+            tx = tx.saturating_add(cols[8]);
+        }
+    }
+    (rx, tx)
+}
+
+fn read_net_rates_kib_s() -> (f32, f32, f32, f32, f32, f32) {
+    let Ok(content) = fs::read_to_string("/proc/net/dev") else {
+        return (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    };
+    let (rx, tx) = parse_proc_net_dev(&content);
+    let (mpms_rx, mpms_tx) = parse_iface_net_dev(&content, "ppp");
+    let (ts_rx, ts_tx) = parse_iface_net_dev(&content, "tailscale");
+    let now = Instant::now();
+    let lock = LAST_NET_COUNTERS.get_or_init(|| Mutex::new(None));
+    let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let rates = if let Some(prev) = *guard {
+        let dt = now.duration_since(prev.at).as_secs_f64();
+        if dt > 0.05 {
+            let calc = |cur: u64, old: u64| -> f32 {
+                ((cur.saturating_sub(old) as f64 / 1024.0 / dt) as f32).max(0.0)
+            };
+            (
+                calc(rx, prev.rx_bytes),
+                calc(tx, prev.tx_bytes),
+                calc(mpms_rx, prev.mpms_rx),
+                calc(mpms_tx, prev.mpms_tx),
+                calc(ts_rx, prev.ts_rx),
+                calc(ts_tx, prev.ts_tx),
+            )
+        } else {
+            (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        }
+    } else {
+        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    };
+    *guard = Some(NetCounters {
+        rx_bytes: rx,
+        tx_bytes: tx,
+        mpms_rx,
+        mpms_tx,
+        ts_rx,
+        ts_tx,
+        at: now,
+    });
+    rates
+}
+
+fn read_cpu_temp_celsius() -> Option<f32> {
+    let hwmon_root = Path::new("/sys/class/hwmon");
+    let entries = fs::read_dir(hwmon_root).ok()?;
+    let preferred = ["k10temp", "coretemp", "zenpower", "ryzen_smu", "acpitz"];
+    let mut best_rank = usize::MAX;
+    let mut best_temp: Option<f32> = None;
+
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let name = fs::read_to_string(dir.join("name"))
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        let rank = preferred
+            .iter()
+            .position(|&p| p == name)
+            .unwrap_or(preferred.len());
+        if rank > best_rank {
+            continue;
+        }
+        let temp_path = dir.join("temp1_input");
+        if let Ok(raw) = fs::read_to_string(temp_path)
+            && let Ok(milli) = raw.trim().parse::<f32>()
+        {
+            let c = milli / 1000.0;
+            if (5.0..=125.0).contains(&c) {
+                best_rank = rank;
+                best_temp = Some(c);
+            }
+        }
+    }
+    best_temp
+}
+
+pub async fn probe_fast_telemetry() -> FastTelemetrySample {
+    let mut s = FastTelemetrySample::default();
+    s.cpu_percent = read_cpu_percent();
+    s.cpu_temp_c = read_cpu_temp_celsius();
+
+    if let Ok(load) = fs::read_to_string("/proc/loadavg") {
+        let parts: Vec<&str> = load.split_whitespace().take(3).collect();
+        if !parts.is_empty() {
+            s.cpu_load_1m = parts[0].parse::<f32>().unwrap_or(0.0);
+            s.cpu_load_text = format!("Load avg: {}", parts.join(" / "));
+        }
+    }
+
+    if let Ok(meminfo) = fs::read_to_string("/proc/meminfo") {
+        let mut total_kb: u64 = 0;
+        let mut avail_kb: u64 = 0;
+        let mut swap_total_kb: u64 = 0;
+        let mut swap_free_kb: u64 = 0;
+        for line in meminfo.lines() {
+            if let Some(rest) = line.strip_prefix("MemTotal:") {
+                total_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+                avail_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            } else if let Some(rest) = line.strip_prefix("SwapTotal:") {
+                swap_total_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            } else if let Some(rest) = line.strip_prefix("SwapFree:") {
+                swap_free_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            }
+        }
+        if total_kb > 0 {
+            let used_kb = total_kb.saturating_sub(avail_kb);
+            s.ram_total_gib = (total_kb as f64 / 1048576.0) as f32;
+            s.ram_used_gib = (used_kb as f64 / 1048576.0) as f32;
+            s.ram_avail_gib = (avail_kb as f64 / 1048576.0) as f32;
+            s.ram_percent = ((used_kb as f64 / total_kb as f64) * 100.0) as f32;
+            s.ram_summary = format!(
+                "{:.1} GiB / {:.1} GiB (disp: {:.1} GiB)",
+                s.ram_used_gib, s.ram_total_gib, s.ram_avail_gib
+            );
+        }
+        if swap_total_kb > 0 {
+            let swap_used_kb = swap_total_kb.saturating_sub(swap_free_kb);
+            s.swap_total_gib = (swap_total_kb as f64 / 1048576.0) as f32;
+            s.swap_used_gib = (swap_used_kb as f64 / 1048576.0) as f32;
+            s.swap_percent = ((swap_used_kb as f64 / swap_total_kb as f64) * 100.0) as f32;
+        }
+    }
+
+    let (rx_kib, tx_kib, mpms_rx, mpms_tx, ts_rx, ts_tx) = read_net_rates_kib_s();
+    s.net_rx_kib_s = rx_kib;
+    s.net_tx_kib_s = tx_kib;
+    s.vpn_mpms_rx_kib_s = mpms_rx;
+    s.vpn_mpms_tx_kib_s = mpms_tx;
+    s.vpn_ts_rx_kib_s = ts_rx;
+    s.vpn_ts_tx_kib_s = ts_tx;
+    s.vpn_mpms_ip = probe_vpn_mpms_ip().await;
+
+    if let Ok(Ok(gpu_out)) = tokio::time::timeout(
+        Duration::from_secs(1),
+        Command::new("nvidia-smi")
+            .args([
+                "--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total",
+                "--format=csv,noheader,nounits",
+            ])
+            .output(),
+    )
+    .await
+    {
+        if gpu_out.status.success() {
+            let line = String::from_utf8_lossy(&gpu_out.stdout).trim().to_string();
+            let p: Vec<&str> = line.split(',').map(|x| x.trim()).collect();
+            if p.len() >= 5 {
+                s.gpu_detected = true;
+                s.gpu_name = p[0].to_string();
+                s.gpu_temp_c = p[1].parse::<f32>().ok();
+                s.gpu_util_percent = p[2].parse::<f32>().unwrap_or(0.0);
+                s.gpu_vram_used_mib = p[3].parse::<f32>().unwrap_or(0.0);
+                s.gpu_vram_total_mib = p[4].parse::<f32>().unwrap_or(0.0);
+                s.gpu_summary = format!(
+                    "{} — {}°C | Uso: {}% | VRAM: {}/{} MiB",
+                    p[0], p[1], p[2], p[3], p[4]
+                );
+            }
+        }
+    }
+    if s.gpu_summary.is_empty() {
+        s.gpu_summary = "Não detectada".to_string();
+    }
+
+    s
+}
 
 pub async fn collect_snapshot(paths: &HubPaths) -> SystemSnapshot {
     let completed_flags = read_completed_flags(&paths.popos_repo);
     let (homelab_local_host, homelab_tailscale_host, homelab_domain, homelab_user) =
         resolve_homelab_targets(&paths.homelab_repo);
+
+    let active_hl_host = if !homelab_local_host.is_empty() {
+        homelab_local_host.clone()
+    } else {
+        homelab_tailscale_host.clone()
+    };
 
     let (
         adb_devices,
@@ -22,7 +340,8 @@ pub async fn collect_snapshot(paths: &HubPaths) -> SystemSnapshot {
         docker_info,
         hardware_info,
         antigravity_version,
-        homelab_online,
+        homelab_telemetry,
+        homelab_services,
         vpn_mpms_ip,
         tailscale_ip,
         remote_devices,
@@ -32,11 +351,13 @@ pub async fn collect_snapshot(paths: &HubPaths) -> SystemSnapshot {
         probe_docker_info(),
         probe_hardware_info(),
         probe_antigravity_version(),
-        probe_homelab_ssh(&homelab_local_host, &homelab_user),
+        probe_homelab_telemetry(&active_hl_host, &homelab_user),
+        probe_homelab_services(&active_hl_host),
         probe_vpn_mpms_ip(),
         probe_tailscale_ip(),
         probe_remote_devices(&paths.popos_repo),
     );
+    let homelab_online = homelab_telemetry.online;
 
     let (network_info, panel_tray_info, winapps_info) = tokio::join!(
         probe_network_monitor(
@@ -72,6 +393,8 @@ pub async fn collect_snapshot(paths: &HubPaths) -> SystemSnapshot {
         homelab_tailscale_host,
         homelab_domain,
         homelab_user,
+        homelab_telemetry,
+        homelab_services,
         vpn_mpms_ip,
         tailscale_ip,
         remote_devices,
@@ -290,18 +613,37 @@ async fn probe_docker_info() -> DockerSystemInfo {
                 "system",
                 "df",
                 "--format",
-                "{{.Type}}: {{.TotalCount}} total ({{.Active}} ativos) — {{.Size}} (recuperável: {{.Reclaimable}})",
+                "{{.Type}}|{{.TotalCount}}|{{.Active}}|{{.Size}}|{{.Reclaimable}}",
             ])
             .output(),
     )
     .await
     {
         if df_out.status.success() {
-            info.df_lines = String::from_utf8_lossy(&df_out.stdout)
-                .lines()
-                .map(|l| l.trim().to_string())
-                .filter(|l| !l.is_empty())
-                .collect();
+            for line in String::from_utf8_lossy(&df_out.stdout).lines() {
+                let parts: Vec<&str> = line.split('|').map(|s| s.trim()).collect();
+                if parts.len() >= 5 && !parts[0].is_empty() {
+                    let kind = parts[0].to_string();
+                    let total_count = parts[1].parse::<u64>().unwrap_or(0);
+                    let active_count = parts[2].parse::<u64>().unwrap_or(0);
+                    let size_str = parts[3].to_string();
+                    let reclaimable_str = parts[4].to_string();
+                    let size_bytes = parse_human_size_bytes(&size_str);
+                    let reclaimable_bytes = parse_human_size_bytes(&reclaimable_str);
+                    info.df_lines.push(format!(
+                        "{kind}: {total_count} total ({active_count} ativos) — {size_str} (recuperável: {reclaimable_str})"
+                    ));
+                    info.df_entries.push(DockerDfEntry {
+                        kind,
+                        total_count,
+                        active_count,
+                        size_bytes,
+                        size_str,
+                        reclaimable_bytes,
+                        reclaimable_str,
+                    });
+                }
+            }
         }
     }
     info
@@ -529,58 +871,37 @@ pub async fn check_docker_updates(
 
 async fn probe_hardware_info() -> SystemHardwareInfo {
     let mut hw = SystemHardwareInfo::default();
+    let fast = probe_fast_telemetry().await;
 
-    if let Ok(load) = fs::read_to_string("/proc/loadavg") {
-        let parts: Vec<&str> = load.split_whitespace().take(3).collect();
-        if !parts.is_empty() {
-            hw.cpu_load = format!("Load avg: {}", parts.join(" / "));
-        }
-    }
-
-    if let Ok(meminfo) = fs::read_to_string("/proc/meminfo") {
-        let mut total_kb: u64 = 0;
-        let mut avail_kb: u64 = 0;
-        for line in meminfo.lines() {
-            if let Some(rest) = line.strip_prefix("MemTotal:") {
-                total_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
-            } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
-                avail_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
-            }
-        }
-        if total_kb > 0 {
-            let used_kb = total_kb.saturating_sub(avail_kb);
-            let total_gib = total_kb as f64 / 1048576.0;
-            let used_gib = used_kb as f64 / 1048576.0;
-            let avail_gib = avail_kb as f64 / 1048576.0;
-            hw.ram_summary = format!("{used_gib:.1} GiB / {total_gib:.1} GiB (disp: {avail_gib:.1} GiB)");
-        }
-    }
-
-    if let Ok(Ok(gpu_out)) = tokio::time::timeout(
-        Duration::from_secs(2),
-        Command::new("nvidia-smi")
-            .args([
-                "--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total",
-                "--format=csv,noheader,nounits",
-            ])
-            .output(),
-    )
-    .await
-    {
-        if gpu_out.status.success() {
-            let line = String::from_utf8_lossy(&gpu_out.stdout).trim().to_string();
-            let p: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
-            if p.len() >= 5 {
-                hw.gpu_summary = format!(
-                    "{} — {}°C | Uso: {}% | VRAM: {}/{} MiB",
-                    p[0], p[1], p[2], p[3], p[4]
-                );
-            }
-        }
-    }
-    if hw.gpu_summary.is_empty() {
-        hw.gpu_summary = "Não detectada".to_string();
-    }
+    hw.cpu_load = fast.cpu_load_text;
+    hw.cpu_load_1m = fast.cpu_load_1m;
+    hw.cpu_percent = fast.cpu_percent;
+    hw.cpu_temp_c = fast.cpu_temp_c;
+    hw.cpu_temp = fast
+        .cpu_temp_c
+        .map(|t| format!("{t:.0}°C"))
+        .unwrap_or_default();
+    hw.ram_summary = fast.ram_summary;
+    hw.ram_used_gib = fast.ram_used_gib;
+    hw.ram_total_gib = fast.ram_total_gib;
+    hw.ram_avail_gib = fast.ram_avail_gib;
+    hw.ram_percent = fast.ram_percent;
+    hw.swap_used_gib = fast.swap_used_gib;
+    hw.swap_total_gib = fast.swap_total_gib;
+    hw.swap_percent = fast.swap_percent;
+    hw.gpu_summary = fast.gpu_summary;
+    hw.gpu_detected = fast.gpu_detected;
+    hw.gpu_name = fast.gpu_name;
+    hw.gpu_util_percent = fast.gpu_util_percent;
+    hw.gpu_temp_c = fast.gpu_temp_c;
+    hw.gpu_vram_used_mib = fast.gpu_vram_used_mib;
+    hw.gpu_vram_total_mib = fast.gpu_vram_total_mib;
+    hw.net_rx_kib_s = fast.net_rx_kib_s;
+    hw.net_tx_kib_s = fast.net_tx_kib_s;
+    hw.vpn_mpms_rx_kib_s = fast.vpn_mpms_rx_kib_s;
+    hw.vpn_mpms_tx_kib_s = fast.vpn_mpms_tx_kib_s;
+    hw.vpn_ts_rx_kib_s = fast.vpn_ts_rx_kib_s;
+    hw.vpn_ts_tx_kib_s = fast.vpn_ts_tx_kib_s;
 
     if let Ok(Ok(df_out)) = tokio::time::timeout(
         Duration::from_secs(2),
@@ -593,10 +914,18 @@ async fn probe_hardware_info() -> SystemHardwareInfo {
         for line in String::from_utf8_lossy(&df_out.stdout).lines().skip(1) {
             let cols: Vec<&str> = line.split_whitespace().collect();
             if cols.len() >= 5 {
+                let pct = cols[4].trim_end_matches('%').parse::<f32>().unwrap_or(0.0);
                 hw.disks.push(format!(
                     "{} — {}/{} ({} livre, {} usado)",
                     cols[0], cols[1], cols[2], cols[3], cols[4]
                 ));
+                hw.disk_entries.push(DiskUsageInfo {
+                    mount_point: cols[0].to_string(),
+                    used_str: cols[1].to_string(),
+                    size_str: cols[2].to_string(),
+                    avail_str: cols[3].to_string(),
+                    used_percent: pct.clamp(0.0, 100.0),
+                });
             }
         }
     }
@@ -614,6 +943,10 @@ async fn probe_hardware_info() -> SystemHardwareInfo {
             "{label}: {}",
             if mounted { "Montado" } else { "Não montado / Vazio" }
         ));
+        hw.rclone_entries.push(RcloneMountInfo {
+            label: label.to_string(),
+            mounted,
+        });
     }
 
     if let Ok(Ok(sun_out)) = tokio::time::timeout(
@@ -654,13 +987,118 @@ async fn probe_antigravity_version() -> String {
     "não detectado".to_string()
 }
 
-async fn probe_homelab_ssh(host: &str, user: &str) -> bool {
+pub fn parse_http_status_code(raw: &str) -> Option<u16> {
+    let first_line = raw.lines().next()?.trim();
+    let mut parts = first_line.split_whitespace();
+    let proto = parts.next()?;
+    if !proto.starts_with("HTTP/") {
+        return None;
+    }
+    parts.next()?.parse::<u16>().ok()
+}
+
+pub fn parse_homelab_telemetry_output(raw: &str) -> HomelabServerTelemetry {
+    let mut tel = HomelabServerTelemetry::default();
+    let mut any_marker = false;
+
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("LOAD|") {
+            any_marker = true;
+            let p: Vec<&str> = rest.split('|').collect();
+            if p.len() >= 2 {
+                let load1 = p[0].parse::<f32>().unwrap_or(0.0);
+                let cores = p[1].parse::<f32>().unwrap_or(4.0).max(1.0);
+                tel.load_1m = load1;
+                tel.cpu_percent = ((load1 / cores) * 100.0).clamp(0.0, 100.0);
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("MEM|") {
+            any_marker = true;
+            let p: Vec<&str> = rest.split('|').collect();
+            if p.len() >= 2 {
+                let total_kb = p[0].parse::<u64>().unwrap_or(0);
+                let avail_kb = p[1].parse::<u64>().unwrap_or(0);
+                if total_kb > 0 {
+                    let used_kb = total_kb.saturating_sub(avail_kb);
+                    tel.ram_total_gib = (total_kb as f64 / 1_048_576.0) as f32;
+                    tel.ram_used_gib = (used_kb as f64 / 1_048_576.0) as f32;
+                    tel.ram_percent = ((used_kb as f64 / total_kb as f64) * 100.0) as f32;
+                }
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("TEMP|") {
+            any_marker = true;
+            if let Ok(milli) = rest.trim().parse::<f32>() {
+                let c = if milli > 200.0 { milli / 1000.0 } else { milli };
+                if (5.0..=125.0).contains(&c) {
+                    tel.cpu_temp_c = Some(c);
+                }
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("DISK|") {
+            any_marker = true;
+            let p: Vec<&str> = rest.split('|').collect();
+            if p.len() >= 5 {
+                let pct = p[4].trim_end_matches('%').parse::<f32>().unwrap_or(0.0);
+                tel.disks.push(DiskUsageInfo {
+                    mount_point: p[0].to_string(),
+                    used_str: p[1].to_string(),
+                    size_str: p[2].to_string(),
+                    avail_str: p[3].to_string(),
+                    used_percent: pct.clamp(0.0, 100.0),
+                });
+            }
+        } else if let Some(rest) = trimmed.strip_prefix("DOCKER|") {
+            any_marker = true;
+            let p: Vec<&str> = rest.split('|').collect();
+            if p.len() >= 2 {
+                tel.containers_total = p[0].parse::<usize>().unwrap_or(0);
+                tel.containers_running = p[1].parse::<usize>().unwrap_or(0);
+                if let Some(probs) = p.get(2) {
+                    for name in probs.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                        tel.containers_unhealthy.push(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    tel.online = any_marker;
+    tel
+}
+
+async fn probe_homelab_telemetry(host: &str, user: &str) -> HomelabServerTelemetry {
     if host.is_empty() || user.is_empty() {
-        return false;
+        return HomelabServerTelemetry::default();
     }
     let target = format!("{user}@{host}");
+    let remote_cmd = r#"
+load1=$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo 0)
+cores=$(nproc 2>/dev/null || echo 4)
+echo "LOAD|${load1}|${cores}"
+awk '/MemTotal:/{t=$2} /MemAvailable:/{a=$2} END{printf "MEM|%d|%d\n", t+0, a+0}' /proc/meminfo 2>/dev/null
+tval=""
+for f in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp1_input; do
+  if [ -r "$f" ]; then
+    v=$(cat "$f" 2>/dev/null)
+    if [ -n "$v" ] && [ "$v" -gt 10000 ] 2>/dev/null; then tval="$v"; break; fi
+  fi
+done
+[ -n "$tval" ] && echo "TEMP|${tval}"
+for m in / /mnt/disk1 /mnt/disk2 /mnt/disk3 /mnt/data; do
+  if [ -d "$m" ]; then
+    df -h --output=target,used,size,avail,pcent "$m" 2>/dev/null | awk 'NR==2{printf "DISK|%s|%s|%s|%s|%s\n",$1,$2,$3,$4,$5}'
+  fi
+done | awk '!seen[$0]++'
+if command -v docker >/dev/null 2>&1; then
+  out=$(docker ps -a --format '{{.Names}}|{{.Status}}' 2>/dev/null)
+  tot=$(printf '%s\n' "$out" | grep -c '|' || true)
+  run=$(printf '%s\n' "$out" | grep -c '|Up ' || true)
+  bad=$(printf '%s\n' "$out" | awk -F'|' '$2 ~ /(Restarting|unhealthy)/ {printf "%s,", $1}' | sed 's/,$//')
+  echo "DOCKER|${tot}|${run}|${bad}"
+fi
+"#;
+
     let Ok(Ok(out)) = tokio::time::timeout(
-        Duration::from_secs(2),
+        Duration::from_secs(3),
         Command::new("ssh")
             .args([
                 "-o",
@@ -670,16 +1108,109 @@ async fn probe_homelab_ssh(host: &str, user: &str) -> bool {
                 "-o",
                 "StrictHostKeyChecking=accept-new",
                 &target,
-                "exit",
-                "0",
+                remote_cmd,
             ])
             .output(),
     )
     .await
     else {
-        return false;
+        return HomelabServerTelemetry::default();
     };
-    out.status.success()
+    if !out.status.success() {
+        return HomelabServerTelemetry::default();
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut tel = parse_homelab_telemetry_output(&text);
+    tel.online = true;
+    tel
+}
+
+async fn probe_single_homelab_service(host: &str, svc: HomelabWebService) -> HomelabServiceHealth {
+    if host.is_empty() {
+        return HomelabServiceHealth {
+            name: svc.name.to_string(),
+            subdomain: svc.subdomain.to_string(),
+            port: svc.port,
+            state: ServiceHealthState::Offline,
+            http_status: None,
+            latency_ms: None,
+            detail: "Sem host".to_string(),
+        };
+    }
+
+    let addr = format!("{host}:{}", svc.port);
+    let start = Instant::now();
+    let conn = tokio::time::timeout(
+        Duration::from_millis(900),
+        tokio::net::TcpStream::connect(&addr),
+    )
+    .await;
+
+    let Ok(Ok(mut stream)) = conn else {
+        return HomelabServiceHealth {
+            name: svc.name.to_string(),
+            subdomain: svc.subdomain.to_string(),
+            port: svc.port,
+            state: ServiceHealthState::Offline,
+            http_status: None,
+            latency_ms: None,
+            detail: "Offline".to_string(),
+        };
+    };
+
+    let req = format!("HEAD / HTTP/1.0\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+    let mut http_status: Option<u16> = None;
+    if tokio::time::timeout(Duration::from_millis(450), stream.write_all(req.as_bytes()))
+        .await
+        .is_ok_and(|r| r.is_ok())
+    {
+        let mut buf = [0u8; 160];
+        if let Ok(Ok(n)) =
+            tokio::time::timeout(Duration::from_millis(550), stream.read(&mut buf)).await
+            && n > 0
+        {
+            let head = String::from_utf8_lossy(&buf[..n]);
+            http_status = parse_http_status_code(&head);
+        }
+    }
+
+    let latency_ms = start.elapsed().as_secs_f32() * 1000.0;
+    let (state, detail) = match http_status {
+        Some(code) if code >= 500 => (
+            ServiceHealthState::Attention,
+            format!("HTTP {code} · {latency_ms:.0} ms"),
+        ),
+        _ if latency_ms >= 300.0 => (
+            ServiceHealthState::Attention,
+            format!("Lento · {latency_ms:.0} ms"),
+        ),
+        Some(code) => (
+            ServiceHealthState::Online,
+            format!("{code} · {latency_ms:.0} ms"),
+        ),
+        None => (
+            ServiceHealthState::Online,
+            format!("TCP · {latency_ms:.0} ms"),
+        ),
+    };
+
+    HomelabServiceHealth {
+        name: svc.name.to_string(),
+        subdomain: svc.subdomain.to_string(),
+        port: svc.port,
+        state,
+        http_status,
+        latency_ms: Some(latency_ms),
+        detail,
+    }
+}
+
+pub async fn probe_homelab_services(host: &str) -> Vec<HomelabServiceHealth> {
+    let futs = HOMELAB_WEB_SERVICES
+        .iter()
+        .copied()
+        .map(|svc| probe_single_homelab_service(host, svc));
+    futures::future::join_all(futs).await
 }
 
 fn list_android_backups() -> Vec<String> {
@@ -904,6 +1435,7 @@ async fn ping_host(label: String, host: String, network_type: &'static str) -> N
             network_type: network_type.to_string(),
             online: false,
             latency_ms: "—".to_string(),
+            latency_val_ms: None,
         };
     }
 
@@ -921,6 +1453,7 @@ async fn ping_host(label: String, host: String, network_type: &'static str) -> N
             network_type: network_type.to_string(),
             online: false,
             latency_ms: "Timeout".to_string(),
+            latency_val_ms: None,
         };
     };
 
@@ -931,14 +1464,17 @@ async fn ping_host(label: String, host: String, network_type: &'static str) -> N
             network_type: network_type.to_string(),
             online: false,
             latency_ms: "Offline".to_string(),
+            latency_val_ms: None,
         };
     }
 
     let stdout = String::from_utf8_lossy(&out.stdout);
-    let latency_ms = stdout
+    let raw_ms = stdout
         .split("time=")
         .nth(1)
-        .and_then(|s| s.split_whitespace().next())
+        .and_then(|s| s.split_whitespace().next());
+    let latency_val_ms = raw_ms.and_then(|v| v.parse::<f32>().ok());
+    let latency_ms = raw_ms
         .map(|v| format!("{v} ms"))
         .unwrap_or_else(|| "Online".to_string());
 
@@ -948,6 +1484,7 @@ async fn ping_host(label: String, host: String, network_type: &'static str) -> N
         network_type: network_type.to_string(),
         online: true,
         latency_ms,
+        latency_val_ms,
     }
 }
 

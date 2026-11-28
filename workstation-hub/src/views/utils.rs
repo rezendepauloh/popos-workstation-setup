@@ -1,6 +1,6 @@
 use crate::app::{AppModel, Message};
-use crate::views::ui;
 use crate::models::catalog::LOCAL_UTIL_ACTIONS;
+use crate::views::{charts, ui};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, settings};
@@ -18,45 +18,49 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 .on_press(Message::OpenLocalFolder(app.paths.popos_repo.join("util"))),
         );
 
-    let adb_text = if app.snapshot.adb_devices.is_empty() {
-        "Nenhum dispositivo ADB detectado no momento (conecte USB com Depuração USB).".to_string()
+    let adb_pill = if app.snapshot.adb_devices.is_empty() {
+        charts::status_pill("ADB: Nenhum celular USB", charts::COLOR_MUTED)
     } else {
-        format!("Aparelhos detectados: {}", app.snapshot.adb_devices.join(", "))
-    };
-
-    let backups_text = if app.snapshot.local_android_backups.is_empty() {
-        "Nenhuma pasta android-backup-* encontrada localmente.".to_string()
-    } else {
-        format!(
-            "Backups recentes ({}): {}",
-            app.snapshot.local_android_backups.len(),
-            app.snapshot
-                .local_android_backups
-                .iter()
-                .take(3)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(", ")
+        charts::status_pill(
+            format!("ADB: {}", app.snapshot.adb_devices.join(", ")),
+            charts::COLOR_GREEN,
         )
     };
 
-    let status_section = settings::section()
-        .title("Diagnóstico de Ferramentas Locais")
-        .add(settings::item::builder("Android ADB").control(widget::text::body(adb_text)))
-        .add(settings::item::builder("Backups Android").control(widget::text::body(backups_text)))
-        .add(
-            settings::item::builder("Antigravity IDE")
-                .control(widget::text::body(app.snapshot.antigravity_version.clone())),
+    let backups_pill = if app.snapshot.local_android_backups.is_empty() {
+        charts::status_pill("Backups Android: 0", charts::COLOR_MUTED)
+    } else {
+        charts::status_pill(
+            format!("Backups Android: {}", app.snapshot.local_android_backups.len()),
+            charts::COLOR_CYAN,
         )
-        .add(settings::item::builder("Docker / WinApps").control(widget::text::body(
-            if app.snapshot.winapps_running {
-                "Docker ativo · Container winapps-windows em execução"
-            } else if app.snapshot.docker_active {
-                "Docker ativo · winapps-windows parado"
-            } else {
-                "Docker dormente (ativação via socket)"
-            },
-        )));
+    };
+
+    let agy_pill = charts::status_pill(
+        format!("Antigravity: {}", app.snapshot.antigravity_version),
+        charts::COLOR_PURPLE,
+    );
+
+    let docker_pill = if app.snapshot.winapps_running {
+        charts::status_pill("Docker + WinApps VM: Ativos", charts::COLOR_GREEN)
+    } else if app.snapshot.docker_active {
+        charts::status_pill("Docker: Ativo · WinApps parada", charts::COLOR_CYAN)
+    } else {
+        charts::status_pill("Docker: Dormente (socket)", charts::COLOR_MUTED)
+    };
+
+    let status_card = charts::metric_card(
+        widget::column::with_capacity(2)
+            .spacing(8)
+            .push(widget::text::title4("Diagnóstico de Ferramentas Locais"))
+            .push(ui::wrap_row(vec![
+                adb_pill,
+                backups_pill,
+                agy_pill,
+                docker_pill,
+            ])),
+        Length::Fill,
+    );
 
     let groups = [
         "Android (ADB)",
@@ -68,7 +72,7 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
     let mut col = widget::column::with_capacity(groups.len() + 3)
         .spacing(space_m)
         .push(header)
-        .push(status_section);
+        .push(status_card);
 
     for group_name in groups {
         let mut sec = settings::section().title(group_name);

@@ -5,8 +5,9 @@ use crate::models::doc_entry::{DocEntryItem, MarkdownBlock, MarkdownLinkResoluti
 use crate::models::env_entry::{EnvTarget, EnvVarItem};
 use crate::models::log_entry::{AnsiColor, LogLine, RunStatus};
 use crate::models::status::{
-    DockerImageUpdateInfo, DockerUpdateState, HomelabAddressMode, HomelabNetworkMode, HubPaths,
-    SamsungTarget, SystemSnapshot,
+    DockerImageUpdateInfo, DockerUpdateState, FastTelemetrySample, HomelabAddressMode,
+    HomelabNetworkMode, HomelabServiceFilter, HubPaths, SamsungTarget, SystemSnapshot,
+    TelemetryHistory,
 };
 use crate::services::doc_service::{
     CATEGORY_ALL, SOURCE_ALL, available_categories, available_sources, discover_all_documents,
@@ -17,7 +18,9 @@ use crate::services::input_validator::validate_identifier;
 use crate::services::path_locator::{
     discover_paths, is_valid_homelab_repo, is_valid_popos_repo, save_paths,
 };
-use crate::services::probe_service::{check_docker_updates, collect_snapshot, short_sha};
+use crate::services::probe_service::{
+    check_docker_updates, collect_snapshot, probe_fast_telemetry, short_sha,
+};
 use crate::services::progress_service::{clear_all_flags, clear_flag};
 use crate::services::runner_service::{
     CommandSpec, RunnerEvent, RunningProcessHandle, build_cargo_test_command,
@@ -66,6 +69,15 @@ pub enum SetupFilter {
     All,
     Pending,
     Completed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LogExecFilter {
+    #[default]
+    All,
+    Success,
+    Failed,
+    Other,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,6 +183,7 @@ pub enum Message {
     ToggleHomelabSetupSection(bool),
     SetHomelabNetworkMode(HomelabNetworkMode),
     SetHomelabAddressMode(HomelabAddressMode),
+    SetHomelabServiceFilter(HomelabServiceFilter),
     OpenHomelabSshTerminal,
     OpenLocalFolder(PathBuf),
     RunTestTarget(TestTarget),
@@ -220,6 +233,7 @@ pub enum Message {
     ClearAllHubExecutions,
     LogExecPagePrev,
     LogExecPageNext,
+    ToggleLogExecFilter(LogExecFilter),
     DocsSearchChanged(String),
     DocsSourceSelected(usize),
     DocsCategorySelected(usize),
@@ -244,6 +258,8 @@ pub enum Message {
     LogPreviewHeightChanged(f32),
     CopyConsoleLogs,
     AutoProbeTick,
+    FastTelemetryTick,
+    FastTelemetryLoaded(FastTelemetrySample),
     ConsoleProgressTick,
 
     // Settings & .env Editor
@@ -259,6 +275,7 @@ pub enum Message {
 
     // Navigation helper
     NavigateTo(Page),
+    DismissBanner,
 }
 
 pub struct AppModel {
@@ -270,7 +287,9 @@ pub struct AppModel {
 
     pub paths: HubPaths,
     pub snapshot: SystemSnapshot,
+    pub telemetry: TelemetryHistory,
     pub is_probing: bool,
+    pub is_fast_probing: bool,
     pub banner_notice: Option<(String, bool)>,
 
     // Setup state
@@ -284,6 +303,7 @@ pub struct AppModel {
     pub show_homelab_setup: bool,
     pub homelab_network_mode: HomelabNetworkMode,
     pub homelab_address_mode: HomelabAddressMode,
+    pub homelab_service_filter: HomelabServiceFilter,
     pub vpn_otp_input: String,
     pub vpn_pass_input: String,
     pub remote_network_mode: HomelabNetworkMode,
@@ -318,6 +338,7 @@ pub struct AppModel {
     pub selected_log_preview: Option<(PathBuf, String)>,
     pub log_preview_filter: String,
     pub log_exec_page: usize,
+    pub log_exec_filter: LogExecFilter,
     pub console_height: f32,
     pub log_preview_height: f32,
 
@@ -439,7 +460,9 @@ impl cosmic::Application for AppModel {
             homelab_path_input: paths.homelab_repo.to_string_lossy().to_string(),
             paths,
             snapshot: SystemSnapshot::default(),
+            telemetry: TelemetryHistory::default(),
             is_probing: true,
+            is_fast_probing: false,
             banner_notice: None,
             setup_search: String::new(),
             setup_filter: SetupFilter::All,
@@ -449,6 +472,7 @@ impl cosmic::Application for AppModel {
             show_homelab_setup: false,
             homelab_network_mode: HomelabNetworkMode::Local,
             homelab_address_mode: HomelabAddressMode::Dns,
+            homelab_service_filter: HomelabServiceFilter::All,
             vpn_otp_input: String::new(),
             vpn_pass_input: String::new(),
             remote_network_mode: HomelabNetworkMode::Local,
@@ -485,6 +509,7 @@ impl cosmic::Application for AppModel {
             selected_log_preview: None,
             log_preview_filter: String::new(),
             log_exec_page: 0,
+            log_exec_filter: LogExecFilter::All,
             console_height: 340.0,
             log_preview_height: 260.0,
             env_target: EnvTarget::Popos,
@@ -660,6 +685,22 @@ impl cosmic::Application for AppModel {
             )
         });
 
+        let fast_tick_sub = Subscription::run(|| {
+            cosmic::iced::stream::channel(
+                4,
+                move |mut emitter: futures::channel::mpsc::Sender<Message>| async move {
+                    use futures::SinkExt;
+                    let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
+                    loop {
+                        interval.tick().await;
+                        if emitter.send(Message::FastTelemetryTick).await.is_err() {
+                            break;
+                        }
+                    }
+                },
+            )
+        });
+
         let progress_sub = if self.process_handle.is_some() {
             Subscription::run(|| {
                 cosmic::iced::stream::channel(
@@ -680,7 +721,7 @@ impl cosmic::Application for AppModel {
             Subscription::none()
         };
 
-        Subscription::batch([runner_sub, tick_sub, progress_sub])
+        Subscription::batch([runner_sub, tick_sub, fast_tick_sub, progress_sub])
     }
 
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
@@ -690,6 +731,10 @@ impl cosmic::Application for AppModel {
                 return self.spawn_probe_task();
             }
             Message::SnapshotLoaded(snap) => {
+                self.telemetry
+                    .push_network_latencies(&snap.network_info.hosts);
+                self.telemetry
+                    .push_homelab_snapshot(&snap.homelab_telemetry, &snap.homelab_services);
                 self.snapshot = snap;
                 self.is_probing = false;
             }
@@ -919,6 +964,7 @@ impl cosmic::Application for AppModel {
             Message::ToggleHomelabSetupSection(v) => self.show_homelab_setup = v,
             Message::SetHomelabNetworkMode(mode) => self.homelab_network_mode = mode,
             Message::SetHomelabAddressMode(mode) => self.homelab_address_mode = mode,
+            Message::SetHomelabServiceFilter(filter) => self.homelab_service_filter = filter,
             Message::OpenHomelabSshTerminal => {
                 let target = format!(
                     "{}@{}",
@@ -1936,6 +1982,14 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                     self.log_exec_page += 1;
                 }
             }
+            Message::ToggleLogExecFilter(target) => {
+                if self.log_exec_filter == target {
+                    self.log_exec_filter = LogExecFilter::All;
+                } else {
+                    self.log_exec_filter = target;
+                }
+                self.log_exec_page = 0;
+            }
             Message::DocsSearchChanged(v) => {
                 self.docs_search = v;
                 self.docs_status_badge = None;
@@ -2092,6 +2146,46 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                     return self.spawn_probe_task();
                 }
             }
+            Message::FastTelemetryTick => {
+                if !self.is_fast_probing {
+                    self.is_fast_probing = true;
+                    return Task::perform(probe_fast_telemetry(), |s| {
+                        cosmic::Action::App(Message::FastTelemetryLoaded(s))
+                    });
+                }
+            }
+            Message::FastTelemetryLoaded(s) => {
+                self.is_fast_probing = false;
+                self.telemetry.push_sample(&s);
+                let hw = &mut self.snapshot.hardware_info;
+                hw.cpu_load = s.cpu_load_text;
+                hw.cpu_load_1m = s.cpu_load_1m;
+                hw.cpu_percent = s.cpu_percent;
+                hw.cpu_temp_c = s.cpu_temp_c;
+                hw.cpu_temp = s.cpu_temp_c.map(|t| format!("{t:.0}°C")).unwrap_or_default();
+                hw.ram_summary = s.ram_summary;
+                hw.ram_used_gib = s.ram_used_gib;
+                hw.ram_total_gib = s.ram_total_gib;
+                hw.ram_avail_gib = s.ram_avail_gib;
+                hw.ram_percent = s.ram_percent;
+                hw.swap_used_gib = s.swap_used_gib;
+                hw.swap_total_gib = s.swap_total_gib;
+                hw.swap_percent = s.swap_percent;
+                hw.gpu_detected = s.gpu_detected;
+                hw.gpu_name = s.gpu_name;
+                hw.gpu_util_percent = s.gpu_util_percent;
+                hw.gpu_temp_c = s.gpu_temp_c;
+                hw.gpu_vram_used_mib = s.gpu_vram_used_mib;
+                hw.gpu_vram_total_mib = s.gpu_vram_total_mib;
+                hw.gpu_summary = s.gpu_summary;
+                hw.net_rx_kib_s = s.net_rx_kib_s;
+                hw.net_tx_kib_s = s.net_tx_kib_s;
+                hw.vpn_mpms_rx_kib_s = s.vpn_mpms_rx_kib_s;
+                hw.vpn_mpms_tx_kib_s = s.vpn_mpms_tx_kib_s;
+                hw.vpn_ts_rx_kib_s = s.vpn_ts_rx_kib_s;
+                hw.vpn_ts_tx_kib_s = s.vpn_ts_tx_kib_s;
+                self.snapshot.vpn_mpms_ip = s.vpn_mpms_ip;
+            }
             Message::ConsoleProgressTick => {
                 if self.process_handle.is_some() {
                     self.console_progress += 0.06;
@@ -2178,6 +2272,9 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
             Message::ReloadCurrentEnv => {
                 self.load_env_for_target(self.env_target);
             }
+            Message::DismissBanner => {
+                self.banner_notice = None;
+            }
         }
         Task::none()
     }
@@ -2208,14 +2305,43 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
         let mut root_col = widget::column::with_capacity(3).spacing(space_s);
 
         if let Some((msg, is_err)) = &self.banner_notice {
-            let notice_label = if *is_err {
-                format!("⚠ {msg}")
+            let accent = if *is_err {
+                views::charts::COLOR_RED
             } else {
-                format!("✔ {msg}")
+                views::charts::COLOR_GREEN
             };
-            let banner = widget::container(widget::text::body(notice_label))
-                .padding([8, 12])
-                .width(Length::Fill);
+            let badge_title = if *is_err { "Atenção" } else { "Sucesso" };
+            let bg_col = cosmic::iced::Color { a: 0.14, ..accent };
+            let border_col = cosmic::iced::Color { a: 0.55, ..accent };
+
+            let banner_row = widget::row::with_capacity(4)
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .push(views::charts::status_dot(accent, 10.0))
+                .push(
+                    widget::text::body(badge_title)
+                        .class(cosmic::theme::Text::Color(accent)),
+                )
+                .push(widget::text::body(msg.clone()).width(Length::Fill))
+                .push(
+                    widget::button::standard("✕")
+                        .on_press(Message::DismissBanner),
+                );
+
+            let banner = widget::container(banner_row)
+                .padding([10, 14])
+                .width(Length::Fill)
+                .class(cosmic::theme::Container::custom(move |_theme| {
+                    cosmic::iced::widget::container::Style {
+                        background: Some(cosmic::iced::Background::Color(bg_col)),
+                        border: cosmic::iced::Border {
+                            color: border_col,
+                            width: 1.0,
+                            radius: 10.0.into(),
+                        },
+                        ..Default::default()
+                    }
+                }));
             root_col = root_col.push(banner);
         }
 

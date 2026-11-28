@@ -1,6 +1,6 @@
 use crate::app::{AppModel, Message};
 use crate::models::env_entry::EnvTarget;
-use crate::views::ui;
+use crate::views::{charts, ui};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, settings};
@@ -54,10 +54,69 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         ui::btn_suggested("Salvar (chmod 0600)", Message::SaveCurrentEnv).into(),
     ]);
 
-    let mut col = widget::column::with_capacity(16)
+    let total_vars = app.env_entries.len();
+    let filled_vars = app
+        .env_entries
+        .iter()
+        .filter(|e| !e.value.trim().is_empty())
+        .count();
+    let secret_vars = app.env_entries.iter().filter(|e| e.is_secret).count();
+    let filled_frac = if total_vars > 0 {
+        filled_vars as f32 / total_vars as f32
+    } else {
+        0.0
+    };
+
+    let vault_card = charts::metric_card(
+        widget::row::with_capacity(2)
+            .spacing(14)
+            .align_y(Alignment::Center)
+            .push(charts::donut_gauge(
+                filled_frac,
+                charts::COLOR_PURPLE,
+                format!("{:.0}%", filled_frac * 100.0),
+                format!("{filled_vars}/{total_vars}"),
+                70.0,
+            ))
+            .push(
+                widget::column::with_capacity(2)
+                    .spacing(6)
+                    .width(Length::Fill)
+                    .push(widget::text::title4(format!(
+                        "Cofre Seguro · {}",
+                        app.env_target.label()
+                    )))
+                    .push(ui::wrap_row(vec![
+                        charts::status_pill(
+                            format!("Preenchidas: {filled_vars}/{total_vars}"),
+                            charts::COLOR_GREEN,
+                        ),
+                        charts::status_pill(
+                            format!("Segredos protegidos: {secret_vars}"),
+                            charts::COLOR_PURPLE,
+                        ),
+                        charts::status_pill(
+                            if app.env_loaded_from_example {
+                                "Origem: .env.example (salve para criar)"
+                            } else {
+                                "Permissão: chmod 0600"
+                            },
+                            if app.env_loaded_from_example {
+                                charts::COLOR_AMBER
+                            } else {
+                                charts::COLOR_CYAN
+                            },
+                        ),
+                    ])),
+            ),
+        Length::Fill,
+    );
+
+    let mut col = widget::column::with_capacity(17)
         .spacing(space_m)
         .push(header)
         .push(paths_section)
+        .push(vault_card)
         .push(env_toolbar);
 
     if let Some(msg) = &app.env_status_msg {

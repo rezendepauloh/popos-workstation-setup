@@ -1,3 +1,4 @@
+pub mod charts;
 pub mod dashboard;
 pub mod docker;
 pub mod docs;

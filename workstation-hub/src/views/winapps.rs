@@ -1,52 +1,98 @@
 use crate::app::{AppModel, Message};
-use crate::views::ui;
-use cosmic::iced::Alignment;
+use crate::views::{charts, ui};
+use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, settings};
 
 pub fn view(app: &AppModel) -> Element<'_, Message> {
     let info = &app.snapshot.winapps_info;
 
-    let vm_label = if info.container_running {
-        if info.container_status.is_empty() {
-            "● Em execução (winapps-windows)".to_string()
+    let checks = [
+        info.container_running,
+        info.smb_mounted,
+        info.rdp_port_open,
+        info.vnc_web_open,
+        info.indicator_active,
+        info.smb_service_active,
+    ];
+    let ok_count = checks.iter().filter(|&&b| b).count();
+    let health_frac = ok_count as f32 / checks.len() as f32;
+
+    let vm_pill = if info.container_running {
+        charts::status_pill("VM KVM: Em execução", charts::COLOR_GREEN)
+    } else {
+        charts::status_pill("VM KVM: Parada", charts::COLOR_MUTED)
+    };
+    let smb_pill = if info.smb_mounted {
+        charts::status_pill(
+            format!("SMB: Montado ({} itens)", info.smb_files_count),
+            charts::COLOR_GREEN,
+        )
+    } else {
+        charts::status_pill("SMB: Desconectado", charts::COLOR_AMBER)
+    };
+    let rdp_pill = charts::status_pill(
+        if info.rdp_port_open {
+            "RDP :3389 Online"
         } else {
-            format!("● Em execução — {}", info.container_status)
-        }
-    } else if !info.container_status.is_empty() {
-        format!("○ Parado — {}", info.container_status)
-    } else {
-        "○ Container winapps-windows parado ou não encontrado".to_string()
-    };
-
-    let smb_label = if info.smb_mounted {
-        format!("● Montado em ~/OneDrive_MPMS ({} itens na raiz)", info.smb_files_count)
-    } else {
-        "○ Desconectado / Pasta vazia (~/OneDrive_MPMS)".to_string()
-    };
-
-    let ports_label = format!(
-        "RDP (:3389): {}   |   Console Web (:8006): {}",
-        if info.rdp_port_open { "Online" } else { "Offline" },
-        if info.vnc_web_open { "Online" } else { "Offline" },
+            "RDP :3389 Offline"
+        },
+        if info.rdp_port_open {
+            charts::COLOR_GREEN
+        } else {
+            charts::COLOR_MUTED
+        },
+    );
+    let vnc_pill = charts::status_pill(
+        if info.vnc_web_open {
+            "Web :8006 Online"
+        } else {
+            "Web :8006 Offline"
+        },
+        if info.vnc_web_open {
+            charts::COLOR_CYAN
+        } else {
+            charts::COLOR_MUTED
+        },
+    );
+    let ind_pill = charts::status_pill(
+        if info.indicator_active {
+            "Indicador: Ativo"
+        } else {
+            "Indicador: Parado"
+        },
+        if info.indicator_active {
+            charts::COLOR_GREEN
+        } else {
+            charts::COLOR_MUTED
+        },
+    );
+    let smb_svc_pill = charts::status_pill(
+        if info.smb_service_active {
+            "Automount SMB: Ativo"
+        } else {
+            "Automount SMB: Parado"
+        },
+        if info.smb_service_active {
+            charts::COLOR_GREEN
+        } else {
+            charts::COLOR_MUTED
+        },
     );
 
-    let services_label = format!(
-        "Indicador Painel: {}   |   Automount SMB: {}",
-        if info.indicator_active { "Ativo" } else { "Parado" },
-        if info.smb_service_active { "Ativo" } else { "Parado" },
-    );
-
-    let last_sync_label = if info.last_sync_state.is_empty() {
-        "Nenhuma sincronização silenciosa registrada ainda".to_string()
+    let (last_sync_label, sync_color) = if info.last_sync_state.is_empty() {
+        (
+            "Nenhuma sincronização silenciosa registrada ainda".to_string(),
+            charts::COLOR_MUTED,
+        )
     } else {
-        let icon = match info.last_sync_state.as_str() {
-            "completed" => "✔",
-            "syncing" | "starting" => "⏳",
-            "error" => "✖",
-            _ => "•",
+        let (icon, col) = match info.last_sync_state.as_str() {
+            "completed" => ("✔", charts::COLOR_GREEN),
+            "syncing" | "starting" => ("⏳", charts::COLOR_AMBER),
+            "error" => ("✖", charts::COLOR_RED),
+            _ => ("•", charts::COLOR_CYAN),
         };
-        if info.last_sync_timestamp.is_empty() {
+        let txt = if info.last_sync_timestamp.is_empty() {
             format!("{icon} {}", info.last_sync_message)
         } else {
             format!(
@@ -54,7 +100,8 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 info.last_sync_message,
                 info.last_sync_timestamp.replace('T', " ")
             )
-        }
+        };
+        (txt, col)
     };
 
     let header = widget::row::with_capacity(3)
@@ -64,14 +111,41 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         .push(widget::space::horizontal())
         .push(widget::button::standard("Atualizar Status").on_press(Message::RefreshSnapshot));
 
-    // 1. Status em tempo real
-    let mut status_sec = settings::section().title("Status da VM Windows 11 & Integração");
-    status_sec = status_sec
-        .add(settings::item("Container KVM (dockurr/windows)", widget::text::body(vm_label)))
-        .add(settings::item("Compartilhamento OneDrive (SMB)", widget::text::body(smb_label)))
-        .add(settings::item("Portas Locais (Loopback)", widget::text::caption(ports_label)))
-        .add(settings::item("Serviços Systemd de Usuário", widget::text::caption(services_label)))
-        .add(settings::item("Última Sincronização OneDrive", widget::text::caption(last_sync_label)));
+    // 1. Card visual de saúde da integração WinApps
+    let health_card = charts::metric_card(
+        widget::row::with_capacity(2)
+            .spacing(14)
+            .align_y(Alignment::Center)
+            .push(charts::donut_gauge(
+                health_frac,
+                if ok_count == checks.len() {
+                    charts::COLOR_GREEN
+                } else if ok_count >= 3 {
+                    charts::COLOR_AMBER
+                } else {
+                    charts::COLOR_MUTED
+                },
+                format!("{ok_count}/{}", checks.len()),
+                "Saúde",
+                78.0,
+            ))
+            .push(
+                widget::column::with_capacity(3)
+                    .spacing(8)
+                    .width(Length::Fill)
+                    .push(widget::text::title4("Status da VM Windows 11 & Integração"))
+                    .push(ui::wrap_row(vec![
+                        vm_pill,
+                        smb_pill,
+                        rdp_pill,
+                        vnc_pill,
+                        ind_pill,
+                        smb_svc_pill,
+                    ]))
+                    .push(charts::status_pill(last_sync_label, sync_color)),
+            ),
+        Length::Fill,
+    );
 
     // 2. OneDrive MPMS (Sincronização & Arquivos)
     let mut onedrive_sec = settings::section().title("OneDrive Corporativo (MPMS) — Sincronização & Arquivos");
@@ -185,14 +259,36 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
     );
 
     // 4. Manutenção, RemoteApps & Scripts Windows
-    let scripts_hint = format!(
-        "CLI winapps-vm: {}   |   Scripts sync_onedrive em ~/Compartilhado_VM: {}",
-        if info.winapps_cli_installed { "Instalada" } else { "Ausente" },
-        if info.sync_scripts_ready { "Prontos" } else { "Pendentes" },
-    );
-
     let mut maint_sec = settings::section().title("Manutenção, RemoteApps & Scripts Windows");
-    maint_sec = maint_sec.add(settings::item("Provisionamento Local", widget::text::caption(scripts_hint)));
+    maint_sec = maint_sec.add(settings::item(
+        "Provisionamento Local",
+        ui::wrap_row(vec![
+            charts::status_pill(
+                if info.winapps_cli_installed {
+                    "CLI winapps-vm: Instalada"
+                } else {
+                    "CLI winapps-vm: Ausente"
+                },
+                if info.winapps_cli_installed {
+                    charts::COLOR_GREEN
+                } else {
+                    charts::COLOR_AMBER
+                },
+            ),
+            charts::status_pill(
+                if info.sync_scripts_ready {
+                    "Scripts sync_onedrive: Prontos"
+                } else {
+                    "Scripts sync_onedrive: Pendentes"
+                },
+                if info.sync_scripts_ready {
+                    charts::COLOR_GREEN
+                } else {
+                    charts::COLOR_AMBER
+                },
+            ),
+        ]),
+    ));
 
     let maint_actions = ui::wrap_row(vec![
         ui::btn_standard(
@@ -242,7 +338,7 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
     let content = widget::column::with_capacity(5)
         .spacing(16)
         .push(header)
-        .push(status_sec)
+        .push(health_card)
         .push(onedrive_sec)
         .push(vm_sec)
         .push(maint_sec);

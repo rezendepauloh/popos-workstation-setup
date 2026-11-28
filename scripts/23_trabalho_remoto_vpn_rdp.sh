@@ -275,16 +275,22 @@ echo -e " ${C_YELLOW}➜${C_RESET} Para ${C_RED}desconectar${C_RESET} a qualquer
 echo -e "${C_CYAN}-------------------------------------------------------${C_RESET}"
 echo ""
 
-VPN_INPUT_PASS=""
-if [ "${VPN_HAS_SAVED_PASS:-0}" != "1" ]; then
+VPN_INPUT_PASS="${VPN_INPUT_PASS:-}"
+if [ -z "$VPN_INPUT_PASS" ] && [ "${VPN_HAS_SAVED_PASS:-0}" != "1" ]; then
     echo -ne " ${C_CYAN}🔑 Digite sua Senha do MPMS:${C_RESET} "
     read -r -s VPN_INPUT_PASS
     echo ""
 fi
 
-echo -ne " ${C_CYAN}📱 Digite o código Token / OTP 2FA:${C_RESET} "
-read -r VPN_INPUT_OTP
-echo ""
+VPN_INPUT_OTP="${VPN_INPUT_OTP:-}"
+if [ -z "$VPN_INPUT_OTP" ]; then
+    echo -ne " ${C_CYAN}📱 Digite o código Token / OTP 2FA:${C_RESET} "
+    read -r VPN_INPUT_OTP
+    echo ""
+else
+    echo -e " ${C_GREEN}✔${C_RESET} Código Token / OTP 2FA recebido do Workstation Hub."
+    echo ""
+fi
 
 echo -e " ${C_GREEN}Iniciando túnel seguro...${C_RESET}"
 

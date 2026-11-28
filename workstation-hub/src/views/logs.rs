@@ -1,6 +1,6 @@
-use crate::app::{AppModel, ContextPage, Message, Page};
-use crate::views::ui;
+use crate::app::{AppModel, ContextPage, LogExecFilter, Message, Page};
 use crate::models::log_entry::{AnsiColor, LogLine, RunStatus};
+use crate::views::{charts, ui};
 use cosmic::app::context_drawer;
 use cosmic::iced::{Alignment, Color, Length};
 use cosmic::prelude::*;
@@ -114,13 +114,57 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
 
     const PAGE_SIZE: usize = 6;
     let total_execs = app.snapshot.hub_executions.len();
-    let total_pages = total_execs.max(1).div_ceil(PAGE_SIZE);
+
+    let classify_exec = |body: &str| -> LogExecFilter {
+        if body.contains("FINALIZADO (código ")
+            || body.contains("FALHOU")
+            || body.contains("[ERRO]")
+            || body.contains("✖")
+        {
+            LogExecFilter::Failed
+        } else if body.contains("FINALIZADO (0)")
+            || body.contains("sucesso")
+            || body.contains("PASS")
+            || body.contains("✔")
+        {
+            LogExecFilter::Success
+        } else {
+            LogExecFilter::Other
+        }
+    };
+
+    let mut ok_execs = 0usize;
+    let mut fail_execs = 0usize;
+    let mut other_execs = 0usize;
+    let mut filtered_indices: Vec<usize> = Vec::with_capacity(total_execs);
+
+    for (idx, r) in app.snapshot.hub_executions.iter().enumerate() {
+        let kind = classify_exec(&r.body);
+        match kind {
+            LogExecFilter::Success => ok_execs += 1,
+            LogExecFilter::Failed => fail_execs += 1,
+            LogExecFilter::Other | LogExecFilter::All => other_execs += 1,
+        }
+        if app.log_exec_filter == LogExecFilter::All || app.log_exec_filter == kind {
+            filtered_indices.push(idx);
+        }
+    }
+
+    let filtered_total = filtered_indices.len();
+    let total_pages = filtered_total.max(1).div_ceil(PAGE_SIZE);
     let current_page = app.log_exec_page.min(total_pages.saturating_sub(1));
     let start_exec = current_page * PAGE_SIZE;
-    let end_exec = (start_exec + PAGE_SIZE).min(total_execs);
+    let end_exec = (start_exec + PAGE_SIZE).min(filtered_total);
+
+    let filter_suffix = match app.log_exec_filter {
+        LogExecFilter::All => String::new(),
+        LogExecFilter::Success => " · Filtro: Sucesso".to_string(),
+        LogExecFilter::Failed => " · Filtro: Falhas/Alertas".to_string(),
+        LogExecFilter::Other => " · Filtro: Outros".to_string(),
+    };
 
     let mut execs_sec = settings::section().title(format!(
-        "Execuções do Hub (workstation-hub.log · Página {}/{total_pages})",
+        "Execuções do Hub (workstation-hub.log · Página {}/{total_pages}{filter_suffix})",
         current_page + 1
     ));
 
@@ -130,7 +174,60 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 .control(widget::text::caption("workstation-hub.log")),
         );
     } else {
-        for idx in start_exec..end_exec {
+        let sum = total_execs.max(1) as f32;
+        let filter_pill = |label: String, dot_col: Color, target: LogExecFilter| -> Element<'_, Message> {
+            let active = app.log_exec_filter == target;
+            let content = widget::row::with_capacity(2)
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .push(charts::status_dot(dot_col, 8.0))
+                .push(widget::text::caption(label));
+            widget::button::custom(content)
+                .padding([5, 11])
+                .class(if active {
+                    cosmic::theme::Button::Suggested
+                } else {
+                    cosmic::theme::Button::Standard
+                })
+                .on_press(Message::ToggleLogExecFilter(target))
+                .into()
+        };
+
+        execs_sec = execs_sec.add(
+            widget::column::with_capacity(2)
+                .spacing(6)
+                .padding([8, 12])
+                .push(ui::wrap_row(vec![
+                    filter_pill(format!("Sucesso: {ok_execs}"), charts::COLOR_GREEN, LogExecFilter::Success),
+                    filter_pill(
+                        format!("Falhas/Alertas: {fail_execs}"),
+                        if fail_execs > 0 {
+                            charts::COLOR_RED
+                        } else {
+                            charts::COLOR_MUTED
+                        },
+                        LogExecFilter::Failed,
+                    ),
+                    filter_pill(format!("Outros: {other_execs}"), charts::COLOR_CYAN, LogExecFilter::Other),
+                ]))
+                .push(charts::segmented_bar(
+                    vec![
+                        (ok_execs as f32 / sum, charts::COLOR_GREEN),
+                        (fail_execs as f32 / sum, charts::COLOR_RED),
+                        (other_execs as f32 / sum, charts::COLOR_CYAN),
+                    ],
+                    8.0,
+                )),
+        );
+
+        if filtered_total == 0 {
+            execs_sec = execs_sec.add(
+                settings::item::builder("Nenhuma execução nesta categoria")
+                    .control(widget::text::caption("Clique novamente no filtro para limpar")),
+            );
+        }
+
+        for &idx in &filtered_indices[start_exec..end_exec] {
             let rec = &app.snapshot.hub_executions[idx];
             execs_sec = execs_sec.add(
                 settings::item::builder(&rec.label)
@@ -156,13 +253,13 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
             footer_row = footer_row
                 .push(widget::button::standard("◀ Anterior").on_press(Message::LogExecPagePrev))
                 .push(widget::text::caption(format!(
-                    "Página {} de {total_pages} ({total_execs} execuções)",
+                    "Página {} de {total_pages} ({filtered_total} execuções)",
                     current_page + 1
                 )))
                 .push(widget::button::standard("Próxima ▶").on_press(Message::LogExecPageNext));
         } else {
             footer_row = footer_row.push(widget::text::caption(format!(
-                "{total_execs} execuções registradas"
+                "{filtered_total} execuções exibidas"
             )));
         }
         footer_row = footer_row.push(

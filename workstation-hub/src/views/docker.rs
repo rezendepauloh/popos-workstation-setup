@@ -1,7 +1,7 @@
 use crate::app::{AppModel, Message};
 use crate::models::status::DockerUpdateState;
 use crate::services::probe_service::short_sha;
-use crate::views::ui;
+use crate::views::{charts, ui};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, settings};
@@ -10,12 +10,14 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
     let info = &app.snapshot.docker_info;
     let running_count = info.containers.iter().filter(|c| c.running).count();
     let total_count = info.containers.len();
-
-    let daemon_label = if info.daemon_active {
-        format!("Ativo ({running_count}/{total_count} em execução)")
+    let running_frac = if total_count > 0 {
+        running_count as f32 / total_count as f32
     } else {
-        "Inativo (socket parado ou inacessível)".to_string()
+        0.0
     };
+
+    let total_disk_bytes: u64 = info.df_entries.iter().map(|e| e.size_bytes).sum();
+    let total_reclaim_bytes: u64 = info.df_entries.iter().map(|e| e.reclaimable_bytes).sum();
 
     let header = widget::row::with_capacity(3)
         .spacing(12)
@@ -24,16 +26,121 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         .push(widget::space::horizontal())
         .push(widget::button::standard("Atualizar Scan").on_press(Message::RefreshSnapshot));
 
-    let mut global_sec = settings::section().title("Análise de Disco & Manutenção Global");
-    global_sec = global_sec.add(settings::item(
-        "Status do Daemon Docker",
-        widget::text::body(daemon_label),
-    ));
+    // ========================================================================
+    // 0. Cards Visuais: Estado dos Containers + Distribuição de Disco
+    // ========================================================================
+    let daemon_col = if info.daemon_active {
+        charts::COLOR_GREEN
+    } else {
+        charts::COLOR_MUTED
+    };
+    let containers_card = charts::metric_card(
+        widget::row::with_capacity(2)
+            .spacing(14)
+            .align_y(Alignment::Center)
+            .push(charts::donut_gauge(
+                running_frac,
+                charts::COLOR_CYAN,
+                format!("{running_count}/{total_count}"),
+                "Ativos",
+                78.0,
+            ))
+            .push(
+                widget::column::with_capacity(3)
+                    .spacing(6)
+                    .width(Length::Fill)
+                    .push(widget::text::title4("Daemon & Containers"))
+                    .push(charts::status_pill(
+                        if info.daemon_active {
+                            "Daemon Ativo"
+                        } else {
+                            "Daemon Inativo"
+                        },
+                        daemon_col,
+                    ))
+                    .push(widget::text::caption(format!(
+                        "Espaço total: {} · Recuperável: {}",
+                        charts::format_bytes(total_disk_bytes),
+                        charts::format_bytes(total_reclaim_bytes)
+                    ))),
+            ),
+        Length::Fill,
+    );
+
+    let mut disk_col = widget::column::with_capacity(info.df_entries.len() + 2).spacing(6);
+    disk_col = disk_col.push(
+        widget::row::with_capacity(3)
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .push(widget::text::title4("Uso de Disco (docker system df)"))
+            .push(widget::space::horizontal())
+            .push(charts::status_pill("Em uso (azul) · Recuperável (âmbar)", charts::COLOR_AMBER)),
+    );
+
+    if info.df_entries.is_empty() {
+        disk_col = disk_col.push(widget::text::caption(
+            "Sem dados (clique em Atualizar Scan ou inicie o Docker).",
+        ));
+    } else {
+        let max_bytes = info
+            .df_entries
+            .iter()
+            .map(|e| e.size_bytes)
+            .max()
+            .unwrap_or(1)
+            .max(1) as f32;
+        for entry in &info.df_entries {
+            let total_frac = (entry.size_bytes as f32 / max_bytes).clamp(0.0, 1.0);
+            let reclaim_clamped = entry.reclaimable_bytes.min(entry.size_bytes);
+            let used_non_reclaim = entry.size_bytes.saturating_sub(reclaim_clamped);
+            let used_frac = (used_non_reclaim as f32 / max_bytes).clamp(0.0, 1.0);
+            let reclaim_frac = (reclaim_clamped as f32 / max_bytes).clamp(0.0, 1.0);
+            let segments = if total_frac > 0.0 {
+                vec![
+                    (used_frac, charts::COLOR_BLUE),
+                    (reclaim_frac, charts::COLOR_AMBER),
+                ]
+            } else {
+                vec![]
+            };
+            disk_col = disk_col.push(
+                widget::column::with_capacity(2)
+                    .spacing(3)
+                    .push(
+                        widget::row::with_capacity(3)
+                            .spacing(8)
+                            .align_y(Alignment::Center)
+                            .push(widget::text::caption(format!(
+                                "{} ({} total, {} ativos)",
+                                entry.kind, entry.total_count, entry.active_count
+                            )))
+                            .push(widget::space::horizontal())
+                            .push(widget::text::caption(format!(
+                                "{} (recup: {})",
+                                entry.size_str, entry.reclaimable_str
+                            ))),
+                    )
+                    .push(charts::segmented_bar(segments, 8.0)),
+            );
+        }
+    }
+
+    let disk_card = charts::metric_card(disk_col, Length::Fill);
+
+    let top_row = widget::row::with_capacity(2)
+        .spacing(12)
+        .push(containers_card)
+        .push(disk_card);
+
+    // ========================================================================
+    // 1. Análise de Atualizações & Manutenção Global
+    // ========================================================================
+    let mut global_sec = settings::section().title("Atualizações & Manutenção Global");
 
     if app.docker_updates_checking {
         global_sec = global_sec.add(settings::item(
             "Análise de Atualizações",
-            widget::text::caption("Verificando digests remotos dos containers em paralelo..."),
+            charts::status_pill("Verificando digests remotos em paralelo...", charts::COLOR_AMBER),
         ));
     } else if !app.docker_update_results.is_empty() {
         let mut updates_avail = 0usize;
@@ -48,37 +155,49 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 DockerUpdateState::Error(_) => errors += 1,
             }
         }
+        let sum = (updates_avail + up_to_date + local_or_unverifiable + errors).max(1) as f32;
         let checked_at = app
             .docker_updates_checked_at
             .as_deref()
             .unwrap_or("agora");
-        let summary = if errors > 0 {
-            format!(
-                "Última análise ({checked_at}): {updates_avail} com atualização | {up_to_date} atualizados | {local_or_unverifiable} locais/não verificáveis | {errors} erro(s)"
-            )
-        } else {
-            format!(
-                "Última análise ({checked_at}): {updates_avail} com atualização | {up_to_date} atualizados | {local_or_unverifiable} locais/não verificáveis"
-            )
-        };
-        global_sec = global_sec.add(settings::item(
-            "Análise de Atualizações",
-            widget::text::caption(summary),
-        ));
-    }
 
-    if info.df_lines.is_empty() {
-        global_sec = global_sec.add(settings::item(
-            "Uso de Disco (docker system df)",
-            widget::text::caption("Sem dados (clique em Atualizar Scan ou inicie o Docker)"),
-        ));
-    } else {
-        for line in &info.df_lines {
-            global_sec = global_sec.add(settings::item(
-                "Uso de Disco",
-                widget::text::caption(line.clone()),
+        let upd_block = widget::column::with_capacity(2)
+            .spacing(6)
+            .padding([8, 12])
+            .push(ui::wrap_row(vec![
+                widget::text::caption(format!("Última análise ({checked_at}):")).into(),
+                charts::status_pill(format!("Atualizados: {up_to_date}"), charts::COLOR_GREEN),
+                charts::status_pill(
+                    format!("Atualização disponível: {updates_avail}"),
+                    if updates_avail > 0 {
+                        charts::COLOR_AMBER
+                    } else {
+                        charts::COLOR_MUTED
+                    },
+                ),
+                charts::status_pill(
+                    format!("Locais: {local_or_unverifiable}"),
+                    charts::COLOR_MUTED,
+                ),
+                charts::status_pill(
+                    format!("Erros: {errors}"),
+                    if errors > 0 {
+                        charts::COLOR_RED
+                    } else {
+                        charts::COLOR_MUTED
+                    },
+                ),
+            ]))
+            .push(charts::segmented_bar(
+                vec![
+                    (up_to_date as f32 / sum, charts::COLOR_GREEN),
+                    (updates_avail as f32 / sum, charts::COLOR_AMBER),
+                    (local_or_unverifiable as f32 / sum, charts::COLOR_MUTED),
+                    (errors as f32 / sum, charts::COLOR_RED),
+                ],
+                8.0,
             ));
-        }
+        global_sec = global_sec.add(upd_block);
     }
 
     let global_actions = ui::wrap_row(vec![
@@ -137,6 +256,9 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
             .push(daemon_actions),
     );
 
+    // ========================================================================
+    // 2. Containers Detectados no Pop!_OS
+    // ========================================================================
     let mut containers_sec = settings::section().title("Containers Detectados no Pop!_OS");
     if info.containers.is_empty() {
         containers_sec = containers_sec.add(settings::item(
@@ -258,11 +380,23 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 );
             }
 
+            let dot_col = if c.running {
+                charts::COLOR_GREEN
+            } else {
+                charts::COLOR_MUTED
+            };
+
             containers_sec = containers_sec.add(settings::item_row(vec![
                 widget::column::with_capacity(2)
                     .spacing(3)
                     .width(Length::Fill)
-                    .push(widget::text::body(c.name.clone()))
+                    .push(
+                        widget::row::with_capacity(2)
+                            .spacing(8)
+                            .align_y(Alignment::Center)
+                            .push(charts::status_dot(dot_col, 9.0))
+                            .push(widget::text::body(c.name.clone())),
+                    )
                     .push(widget::text::caption(subtitle))
                     .into(),
                 btns.into(),
@@ -270,9 +404,10 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         }
     }
 
-    let content = widget::column::with_capacity(3)
+    let content = widget::column::with_capacity(4)
         .spacing(16)
         .push(header)
+        .push(top_row)
         .push(global_sec)
         .push(containers_sec);
 
