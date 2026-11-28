@@ -94,6 +94,7 @@ pub enum TestTarget {
 pub enum ContextPage {
     #[default]
     About,
+    License,
     Console,
 }
 
@@ -215,6 +216,17 @@ pub enum Message {
     OpenRgbSetColor(String),
     RunNetworkAction(String),
     SetPanelAppletSegment(String, crate::models::status::PanelSegment),
+    MovePanelAppletStep(String, isize),
+    StartDragPanelApplet(String),
+    HoverDragPanelApplet(Option<String>),
+    DropPanelAppletOn(String, crate::models::status::PanelSegment),
+    CancelDragPanelApplet,
+    MoveTrayItemStep(String, isize),
+    StartDragTrayItem(String),
+    HoverDragTrayItem(Option<String>),
+    DropTrayItemOn(String),
+    CancelDragTrayItem,
+    ToggleTrayItemPin(String),
     ToggleTrayIndicator(String, bool),
     RestartTrayIndicator(String),
     ActivateTrayItem(String, String),
@@ -291,6 +303,10 @@ pub struct AppModel {
     pub is_probing: bool,
     pub is_fast_probing: bool,
     pub banner_notice: Option<(String, bool)>,
+    pub dragging_panel_applet: Option<String>,
+    pub drag_hover_panel_applet: Option<String>,
+    pub dragging_tray_item: Option<String>,
+    pub drag_hover_tray_item: Option<String>,
 
     // Setup state
     pub setup_search: String,
@@ -443,8 +459,10 @@ impl cosmic::Application for AppModel {
             .name("Workstation & Homelab Hub")
             .icon(widget::icon::from_svg_bytes(APP_ICON))
             .version(env!("CARGO_PKG_VERSION"))
-            .links([("Repositório", REPOSITORY)])
-            .license(env!("CARGO_PKG_LICENSE"));
+            .links([
+                ("Repositório", REPOSITORY),
+                ("Licença MIT", "app://license"),
+            ]);
 
         let paths = discover_paths();
         let (runner_tx, runner_rx) = unbounded_channel();
@@ -464,6 +482,10 @@ impl cosmic::Application for AppModel {
             is_probing: true,
             is_fast_probing: false,
             banner_notice: None,
+            dragging_panel_applet: None,
+            drag_hover_panel_applet: None,
+            dragging_tray_item: None,
+            drag_hover_tray_item: None,
             setup_search: String::new(),
             setup_filter: SetupFilter::All,
             selected_modules: HashSet::new(),
@@ -642,6 +664,32 @@ impl cosmic::Application for AppModel {
                 |url| Message::LaunchUrl(url.to_string()),
                 Message::ToggleContextPage(ContextPage::About),
             ),
+            ContextPage::License => {
+                const MIT_LICENSE_TEXT: &str = include_str!("../LICENSE");
+                let body = widget::column::with_capacity(3)
+                    .spacing(12)
+                    .padding([8, 4])
+                    .push(
+                        widget::row::with_capacity(2)
+                            .spacing(8)
+                            .push(
+                                widget::button::standard("← Voltar")
+                                    .on_press(Message::ToggleContextPage(ContextPage::About)),
+                            )
+                            .push(
+                                widget::button::standard("Copiar Licença")
+                                    .on_press(Message::CopyText(MIT_LICENSE_TEXT.to_string())),
+                            ),
+                    )
+                    .push(widget::text::title4("MIT License"))
+                    .push(widget::text::body(MIT_LICENSE_TEXT));
+
+                context_drawer::context_drawer(
+                    body,
+                    Message::ToggleContextPage(ContextPage::License),
+                )
+                .title("Licença MIT")
+            }
             ContextPage::Console => views::logs::console_drawer(self),
         })
     }
@@ -747,7 +795,10 @@ impl cosmic::Application for AppModel {
                 }
             }
             Message::LaunchUrl(url) => {
-                if let Some(raw_href) = url.strip_prefix("doc://") {
+                if url == "app://license" {
+                    self.context_page = ContextPage::License;
+                    self.core.window.show_context = true;
+                } else if let Some(raw_href) = url.strip_prefix("doc://") {
                     if let Some(current_doc) = self.current_doc_entry().cloned() {
                         match resolve_markdown_link(
                             &current_doc.source_root,
@@ -1739,6 +1790,146 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                         .map(cosmic::Action::App);
                     }
                     Err(e) => self.banner_notice = Some((e, true)),
+                }
+            }
+            Message::MovePanelAppletStep(id, delta) => {
+                match crate::services::panel_tray_service::move_applet_step(&id, delta) {
+                    Ok(()) => {
+                        self.banner_notice = Some((
+                            format!("Ordem do Painel COSMIC atualizada ({id})"),
+                            false,
+                        ));
+                        let paths = self.paths.clone();
+                        return Task::perform(
+                            async move {
+                                crate::services::probe_service::collect_snapshot(&paths).await
+                            },
+                            Message::SnapshotLoaded,
+                        )
+                        .map(cosmic::Action::App);
+                    }
+                    Err(e) => self.banner_notice = Some((e, true)),
+                }
+            }
+            Message::StartDragPanelApplet(id) => {
+                self.dragging_panel_applet = Some(id);
+                self.drag_hover_panel_applet = None;
+            }
+            Message::HoverDragPanelApplet(target) => {
+                if self.dragging_panel_applet.is_some() {
+                    self.drag_hover_panel_applet = target;
+                }
+            }
+            Message::CancelDragPanelApplet => {
+                self.dragging_panel_applet = None;
+                self.drag_hover_panel_applet = None;
+            }
+            Message::MoveTrayItemStep(id, delta) => {
+                match crate::services::panel_tray_service::move_tray_item_step(&id, delta) {
+                    Ok(()) => {
+                        self.banner_notice =
+                            Some((format!("Ordem da bandeja atualizada ({id})"), false));
+                        let paths = self.paths.clone();
+                        return Task::perform(
+                            async move {
+                                crate::services::probe_service::collect_snapshot(&paths).await
+                            },
+                            Message::SnapshotLoaded,
+                        )
+                        .map(cosmic::Action::App);
+                    }
+                    Err(e) => self.banner_notice = Some((e, true)),
+                }
+            }
+            Message::StartDragTrayItem(id) => {
+                self.dragging_tray_item = Some(id);
+                self.drag_hover_tray_item = None;
+            }
+            Message::HoverDragTrayItem(target) => {
+                if self.dragging_tray_item.is_some() {
+                    self.drag_hover_tray_item = target;
+                }
+            }
+            Message::CancelDragTrayItem => {
+                self.dragging_tray_item = None;
+                self.drag_hover_tray_item = None;
+            }
+            Message::DropTrayItemOn(target_id) => {
+                let source_opt = self.dragging_tray_item.take();
+                self.drag_hover_tray_item = None;
+                if let Some(source_id) = source_opt
+                    && source_id != target_id
+                {
+                    match crate::services::panel_tray_service::move_tray_item_before(
+                        &source_id,
+                        &target_id,
+                    ) {
+                        Ok(()) => {
+                            self.banner_notice = Some((
+                                format!("Ícone reposicionado na bandeja ({source_id})"),
+                                false,
+                            ));
+                            let paths = self.paths.clone();
+                            return Task::perform(
+                                async move {
+                                    crate::services::probe_service::collect_snapshot(&paths).await
+                                },
+                                Message::SnapshotLoaded,
+                            )
+                            .map(cosmic::Action::App);
+                        }
+                        Err(e) => self.banner_notice = Some((e, true)),
+                    }
+                }
+            }
+            Message::ToggleTrayItemPin(id) => {
+                match crate::services::panel_tray_service::toggle_tray_item_pin(&id) {
+                    Ok(pinned) => {
+                        let msg = if pinned {
+                            format!("{id} fixado no painel (fora da gaveta)")
+                        } else {
+                            format!("{id} movido para a gaveta do Status Hub")
+                        };
+                        self.banner_notice = Some((msg, false));
+                        let paths = self.paths.clone();
+                        return Task::perform(
+                            async move {
+                                crate::services::probe_service::collect_snapshot(&paths).await
+                            },
+                            Message::SnapshotLoaded,
+                        )
+                        .map(cosmic::Action::App);
+                    }
+                    Err(e) => self.banner_notice = Some((e, true)),
+                }
+            }
+            Message::DropPanelAppletOn(target_id, target_seg) => {
+                let source_opt = self.dragging_panel_applet.take();
+                self.drag_hover_panel_applet = None;
+                if let Some(source_id) = source_opt
+                    && source_id != target_id
+                {
+                    match crate::services::panel_tray_service::move_applet_before(
+                        &source_id,
+                        &target_id,
+                        target_seg,
+                    ) {
+                        Ok(()) => {
+                            self.banner_notice = Some((
+                                format!("Miniaplicativo reposicionado no Painel COSMIC ({source_id})"),
+                                false,
+                            ));
+                            let paths = self.paths.clone();
+                            return Task::perform(
+                                async move {
+                                    crate::services::probe_service::collect_snapshot(&paths).await
+                                },
+                                Message::SnapshotLoaded,
+                            )
+                            .map(cosmic::Action::App);
+                        }
+                        Err(e) => self.banner_notice = Some((e, true)),
+                    }
                 }
             }
             Message::ToggleTrayIndicator(unit, show) => {

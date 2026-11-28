@@ -741,3 +741,52 @@ fn test_parse_test_execution_metrics_python_and_rust() {
     assert!(hl_m.succeeded);
     assert!((hl_m.pass_rate_percent() - 100.0).abs() < 0.01);
 }
+
+#[test]
+fn test_panel_applet_reorder_step_and_drag_drop() {
+    use workstation_hub::models::status::PanelSegment;
+    use workstation_hub::services::panel_tray_service::{
+        fallback_sni_icon_with_map, reorder_before_in_lists, reorder_step_in_lists,
+    };
+
+    let mut start = vec!["a".to_string(), "b".to_string()];
+    let mut center = vec!["c".to_string()];
+    let mut end = vec![
+        "io.github.TopiCsarno.YapCap".to_string(),
+        "io.github.cosmic_utils.minimon-applet".to_string(),
+        "com.system76.CosmicAppletStatusArea".to_string(),
+    ];
+
+    // Move Minimon up (left) before YapCap
+    assert!(reorder_step_in_lists(
+        &mut start,
+        &mut center,
+        &mut end,
+        "io.github.cosmic_utils.minimon-applet",
+        -1
+    ));
+    assert_eq!(end[0], "io.github.cosmic_utils.minimon-applet");
+    assert_eq!(end[1], "io.github.TopiCsarno.YapCap");
+
+    // Drag YapCap to Center before "c"
+    assert!(reorder_before_in_lists(
+        &mut start,
+        &mut center,
+        &mut end,
+        "io.github.TopiCsarno.YapCap",
+        "c",
+        PanelSegment::Center
+    ));
+    assert_eq!(center, vec!["io.github.TopiCsarno.YapCap", "c"]);
+    assert!(!end.contains(&"io.github.TopiCsarno.YapCap".to_string()));
+
+    // Dynamic desktop icon lookup for ZapZap
+    let mut map = std::collections::HashMap::new();
+    map.insert(
+        "zapzap".to_string(),
+        "/var/lib/flatpak/exports/share/icons/hicolor/scalable/apps/com.rtosta.zapzap.svg"
+            .to_string(),
+    );
+    let icon = fallback_sni_icon_with_map("ZapZap", "ZapZap", "", &map);
+    assert!(icon.contains("zapzap"), "esperava ícone do zapzap, obtido: {icon}");
+}

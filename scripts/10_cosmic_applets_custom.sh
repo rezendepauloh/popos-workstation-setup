@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
-# Módulo 10: Miniaplicativos Customizados do COSMIC (Mídia na Dock & Minimon no Painel)
-# Instala o Now Playing (Dock - Flatpak) e o Minimon System Monitor (Painel)
+# Módulo 10: Miniaplicativos Customizados do COSMIC (Mídia na Dock, Sysmon & Status Hub)
+# Instala Now Playing (Dock), Sysmon (Monitor do Sistema), Status Hub, Weather, YapCap e Drives
 # ==============================================================================
 
 set -e
@@ -39,35 +39,19 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 2. Miniaplicativo Minimon (Painel Superior Direito - Dropdown de CPU/RAM/Disco/Rede)
+# 2. Miniaplicativos do Painel Superior (Sysmon, Weather, YapCap, Drives, Status Hub)
 # ------------------------------------------------------------------------------
-log_msg "INFO" "Verificando miniaplicativo Minimon (Monitor do Sistema)..."
+log_msg "INFO" "Verificando dependências de sensores e miniaplicativos do Painel COSMIC..."
 
 sudo apt install -y lm-sensors sysstat
 
-if ! command -v cosmic-ext-applet-minimon >/dev/null 2>&1 && [ ! -f /usr/share/applications/io.github.cosmic_utils.minimon-applet.desktop ]; then
-    WORK_TMP=$(mktemp -d /tmp/popos_minimon_XXXXXX)
-    chmod 700 "$WORK_TMP"
-    trap 'rm -rf "$WORK_TMP"' EXIT
-    TEMP_MINIMON_DEB="$WORK_TMP/minimon.deb"
-    MINIMON_URL="https://github.com/cosmic-utils/minimon-applet/releases/download/v1.2.0/cosmic-ext-applet-minimon_1.2.0_amd64.deb"
-
-    log_msg "INFO" "Baixando pacote oficial do Minimon Applet da cosmic-utils..."
-    curl -fSL --progress-bar "$MINIMON_URL" -o "$TEMP_MINIMON_DEB"
-
-    log_msg "INFO" "Instalando pacote Minimon no sistema..."
-    sudo apt install -y "$TEMP_MINIMON_DEB" || sudo apt-get install -f -y
-    rm -rf "$WORK_TMP"
-    log_msg "SUCCESS" "Minimon System Monitor Applet instalado com sucesso."
-else
-    log_msg "INFO" "Minimon Applet já instalado."
-fi
-
-# Garante os applets adicionais do COSMIC via Flatpak (Weather, YapCap, Drives)
+# Garante os applets adicionais do COSMIC via Flatpak (Sysmon, Weather, YapCap, Drives, Status Hub)
 EXTRA_APPLETS=(
+    "io.github.leonardo_panseri.cosmic-ext-applet-sysmon"
     "io.github.cosmic_utils.weather-applet"
     "io.github.TopiCsarno.YapCap"
     "dev.cappsy.CosmicExtAppletDrives"
+    "io.github.marcelogomes90.cosmic-ext-applet-status-hub"
 )
 
 for applet in "${EXTRA_APPLETS[@]}"; do
@@ -78,6 +62,18 @@ for applet in "${EXTRA_APPLETS[@]}"; do
         log_msg "INFO" "Applet $applet já instalado no Flatpak."
     fi
 done
+
+# Permissões de ícones para o Status Hub (enxergar Google Drive, Espanso, OneDrive, MEGA e RustDesk)
+sudo -u "$REAL_USER" flatpak override --user \
+    --filesystem=xdg-data/icons:ro \
+    --filesystem=xdg-run/tray-icon:ro \
+    io.github.marcelogomes90.cosmic-ext-applet-status-hub || true
+
+if [ -f /usr/share/pixmaps/espanso.png ]; then
+    mkdir -p "$REAL_HOME/.local/share/icons/hicolor/48x48/apps"
+    cp -f /usr/share/pixmaps/espanso.png "$REAL_HOME/.local/share/icons/hicolor/48x48/apps/espanso.png"
+    chown -R "$REAL_USER:$REAL_USER" "$REAL_HOME/.local/share/icons"
+fi
 
 # ------------------------------------------------------------------------------
 # 3. Registro dos Applets no Painel Superior e na Dock do COSMIC
@@ -102,9 +98,9 @@ Some(([
     "com.system76.CosmicPanelAppButton",
 ], [
     "io.github.TopiCsarno.YapCap",
-    "io.github.cosmic_utils.minimon-applet",
+    "io.github.leonardo_panseri.cosmic-ext-applet-sysmon",
     "com.system76.CosmicAppletInputSources",
-    "com.system76.CosmicAppletStatusArea",
+    "io.github.marcelogomes90.cosmic-ext-applet-status-hub",
     "com.system76.CosmicAppletA11y",
     "com.system76.CosmicAppletTiling",
     "com.system76.CosmicAppletAudio",

@@ -393,6 +393,7 @@ pub struct TrayItemInfo {
     pub icon: String,
     pub status: String,
     pub systemd_unit: Option<String>,
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -408,6 +409,7 @@ pub struct PanelAndTrayInfo {
     pub applets: Vec<PanelAppletInfo>,
     pub tray_items: Vec<TrayItemInfo>,
     pub managed_indicators: Vec<ManagedIndicatorInfo>,
+    pub status_hub_active: bool,
 }
 
 #[derive(Debug, Clone, Default)]

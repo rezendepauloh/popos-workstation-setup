@@ -20,7 +20,8 @@ gi.require_version('AyatanaAppIndicator3', '0.1')
 from gi.repository import Gtk, AyatanaAppIndicator3, GLib
 
 APPINDICATOR_ID = 'espanso-indicator'
-ICON_PATH = '/usr/share/pixmaps/espanso.png'
+_USER_ICON_PATH = os.path.expanduser('~/.local/share/icons/hicolor/48x48/apps/espanso.png')
+ICON_PATH = _USER_ICON_PATH if os.path.isfile(_USER_ICON_PATH) else '/usr/share/pixmaps/espanso.png'
 
 class EspansoIndicator:
     def __init__(self):

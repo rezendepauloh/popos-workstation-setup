@@ -13,6 +13,96 @@ fn cosmic_panel_dir() -> PathBuf {
         .join("cosmic/com.system76.CosmicPanel.Panel/v1")
 }
 
+fn status_hub_config_dir() -> PathBuf {
+    dirs::config_dir()
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .join("cosmic/io.github.marcelogomes90.cosmic-ext-applet-status-hub/v1")
+}
+
+pub fn parse_status_hub_keys(raw: &str) -> Vec<String> {
+    parse_ron_string_list(raw)
+}
+
+fn format_status_hub_keys(ids: &[String]) -> String {
+    if ids.is_empty() {
+        return "[]\n".to_string();
+    }
+    let mut out = String::from("[\n");
+    for id in ids {
+        let escaped = id.replace('\\', "\\\\").replace('"', "\\\"");
+        out.push_str(&format!(
+            "    (\n        id: \"{escaped}\",\n        dup: 0,\n    ),\n"
+        ));
+    }
+    out.push_str("]\n");
+    out
+}
+
+pub fn move_tray_item_step(item_id: &str, delta: isize) -> Result<(), String> {
+    let dir = status_hub_config_dir();
+    if !dir.exists() {
+        fs::create_dir_all(&dir)
+            .map_err(|e| format!("Falha ao criar config do Status Hub: {e}"))?;
+    }
+    let order_path = dir.join("order");
+    let mut ids = parse_status_hub_keys(&fs::read_to_string(&order_path).unwrap_or_default());
+    if let Some(idx) = ids.iter().position(|id| id == item_id) {
+        let target = idx as isize + delta;
+        if target >= 0 && (target as usize) < ids.len() {
+            let item = ids.remove(idx);
+            ids.insert(target as usize, item);
+            fs::write(&order_path, format_status_hub_keys(&ids))
+                .map_err(|e| format!("Falha ao gravar ordem do Status Hub: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+pub fn move_tray_item_before(source_id: &str, target_id: &str) -> Result<(), String> {
+    if source_id.is_empty() || source_id == target_id {
+        return Ok(());
+    }
+    let dir = status_hub_config_dir();
+    if !dir.exists() {
+        fs::create_dir_all(&dir)
+            .map_err(|e| format!("Falha ao criar config do Status Hub: {e}"))?;
+    }
+    let order_path = dir.join("order");
+    let mut ids = parse_status_hub_keys(&fs::read_to_string(&order_path).unwrap_or_default());
+    ids.retain(|id| id != source_id);
+    if let Some(idx) = ids.iter().position(|id| id == target_id) {
+        ids.insert(idx, source_id.to_string());
+    } else {
+        ids.push(source_id.to_string());
+    }
+    fs::write(&order_path, format_status_hub_keys(&ids))
+        .map_err(|e| format!("Falha ao gravar ordem do Status Hub: {e}"))?;
+    Ok(())
+}
+
+pub fn toggle_tray_item_pin(item_id: &str) -> Result<bool, String> {
+    if item_id.is_empty() {
+        return Ok(false);
+    }
+    let dir = status_hub_config_dir();
+    if !dir.exists() {
+        fs::create_dir_all(&dir)
+            .map_err(|e| format!("Falha ao criar config do Status Hub: {e}"))?;
+    }
+    let pinned_path = dir.join("pinned");
+    let mut ids = parse_status_hub_keys(&fs::read_to_string(&pinned_path).unwrap_or_default());
+    let now_pinned = if let Some(idx) = ids.iter().position(|id| id == item_id) {
+        ids.remove(idx);
+        false
+    } else {
+        ids.push(item_id.to_string());
+        true
+    };
+    fs::write(&pinned_path, format_status_hub_keys(&ids))
+        .map_err(|e| format!("Falha ao gravar fixados do Status Hub: {e}"))?;
+    Ok(now_pinned)
+}
+
 fn parse_ron_string_list(text: &str) -> Vec<String> {
     let mut items = Vec::new();
     let mut in_quotes = false;
@@ -69,23 +159,100 @@ fn format_ron_array(items: &[String]) -> String {
     out
 }
 
-pub fn set_applet_segment(applet_id: &str, target: PanelSegment) -> Result<(), String> {
-    let dir = cosmic_panel_dir();
+fn write_panel_lists(
+    dir: &Path,
+    start: &[String],
+    center: &[String],
+    end: &[String],
+) -> Result<(), String> {
+    let wings_path = dir.join("plugins_wings");
+    let center_path = dir.join("plugins_center");
+
+    let wings_out = format!(
+        "Some(({}, {}))\n",
+        format_ron_array(start),
+        format_ron_array(end)
+    );
+    let center_out = format!("Some({})\n", format_ron_array(center));
+
+    fs::write(&wings_path, wings_out)
+        .map_err(|e| format!("Falha ao gravar plugins_wings: {e}"))?;
+    fs::write(&center_path, center_out)
+        .map_err(|e| format!("Falha ao gravar plugins_center: {e}"))?;
+    Ok(())
+}
+
+fn read_panel_lists(dir: &Path) -> Result<(Vec<String>, Vec<String>, Vec<String>), String> {
     if !dir.exists() {
         return Err(format!(
             "Diretório do Painel COSMIC não encontrado: {}",
             dir.display()
         ));
     }
+    let wings_raw = fs::read_to_string(dir.join("plugins_wings")).unwrap_or_default();
+    let center_raw = fs::read_to_string(dir.join("plugins_center")).unwrap_or_default();
+    let (start, end) = parse_panel_wings(&wings_raw);
+    let center = parse_panel_center(&center_raw);
+    Ok((start, center, end))
+}
 
-    let wings_path = dir.join("plugins_wings");
-    let center_path = dir.join("plugins_center");
+pub fn reorder_step_in_lists(
+    start: &mut Vec<String>,
+    center: &mut Vec<String>,
+    end: &mut Vec<String>,
+    applet_id: &str,
+    delta: isize,
+) -> bool {
+    let move_in = |list: &mut Vec<String>| -> bool {
+        let Some(idx) = list.iter().position(|id| id == applet_id) else {
+            return false;
+        };
+        let target = idx as isize + delta;
+        if target < 0 || (target as usize) >= list.len() {
+            return false;
+        }
+        let item = list.remove(idx);
+        list.insert(target as usize, item);
+        true
+    };
+    move_in(start) || move_in(center) || move_in(end)
+}
 
-    let wings_raw = fs::read_to_string(&wings_path).unwrap_or_default();
-    let center_raw = fs::read_to_string(&center_path).unwrap_or_default();
+pub fn reorder_before_in_lists(
+    start: &mut Vec<String>,
+    center: &mut Vec<String>,
+    end: &mut Vec<String>,
+    source_id: &str,
+    target_id: &str,
+    target_segment: PanelSegment,
+) -> bool {
+    if source_id.is_empty() || source_id == target_id {
+        return false;
+    }
+    start.retain(|id| id != source_id);
+    center.retain(|id| id != source_id);
+    end.retain(|id| id != source_id);
 
-    let (mut start, mut end) = parse_panel_wings(&wings_raw);
-    let mut center = parse_panel_center(&center_raw);
+    let dest = match target_segment {
+        PanelSegment::Start => start,
+        PanelSegment::Center => center,
+        PanelSegment::End => end,
+        PanelSegment::Hidden => return true,
+    };
+
+    if !target_id.is_empty()
+        && let Some(idx) = dest.iter().position(|id| id == target_id)
+    {
+        dest.insert(idx, source_id.to_string());
+    } else {
+        dest.push(source_id.to_string());
+    }
+    true
+}
+
+pub fn set_applet_segment(applet_id: &str, target: PanelSegment) -> Result<(), String> {
+    let dir = cosmic_panel_dir();
+    let (mut start, mut center, mut end) = read_panel_lists(&dir)?;
 
     start.retain(|id| id != applet_id);
     center.retain(|id| id != applet_id);
@@ -98,17 +265,28 @@ pub fn set_applet_segment(applet_id: &str, target: PanelSegment) -> Result<(), S
         PanelSegment::Hidden => {}
     }
 
-    let wings_out = format!(
-        "Some(({}, {}))\n",
-        format_ron_array(&start),
-        format_ron_array(&end)
-    );
-    let center_out = format!("Some({})\n", format_ron_array(&center));
+    write_panel_lists(&dir, &start, &center, &end)
+}
 
-    fs::write(&wings_path, wings_out)
-        .map_err(|e| format!("Falha ao gravar plugins_wings: {e}"))?;
-    fs::write(&center_path, center_out)
-        .map_err(|e| format!("Falha ao gravar plugins_center: {e}"))?;
+pub fn move_applet_step(applet_id: &str, delta: isize) -> Result<(), String> {
+    let dir = cosmic_panel_dir();
+    let (mut start, mut center, mut end) = read_panel_lists(&dir)?;
+    if reorder_step_in_lists(&mut start, &mut center, &mut end, applet_id, delta) {
+        write_panel_lists(&dir, &start, &center, &end)?;
+    }
+    Ok(())
+}
+
+pub fn move_applet_before(
+    source_id: &str,
+    target_id: &str,
+    target_segment: PanelSegment,
+) -> Result<(), String> {
+    let dir = cosmic_panel_dir();
+    let (mut start, mut center, mut end) = read_panel_lists(&dir)?;
+    if reorder_before_in_lists(&mut start, &mut center, &mut end, source_id, target_id, target_segment) {
+        write_panel_lists(&dir, &start, &center, &end)?;
+    }
     Ok(())
 }
 
@@ -150,11 +328,15 @@ fn find_icon_file(icon_name: &str) -> String {
                 "hicolor/48x48/apps",
                 "hicolor/64x64/apps",
                 "hicolor/128x128/apps",
+                "hicolor/256x256/apps",
                 "scalable/apps",
                 "48x48/apps",
                 "64x64/apps",
+                "128x128/apps",
+                "256x256/apps",
                 "24x24/apps",
                 "scalable/status",
+                "apps/scalable",
             ] {
                 let p = if sub.is_empty() {
                     root.join(&fname)
@@ -297,12 +479,63 @@ fn map_sni_unit(id: &str, title: &str) -> Option<String> {
     }
 }
 
-fn fallback_sni_icon(id: &str, title: &str, raw_icon: &str) -> String {
+fn load_all_desktop_icons() -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/home"));
+    let dirs_to_scan = [
+        PathBuf::from("/usr/share/applications"),
+        PathBuf::from("/usr/local/share/applications"),
+        home.join(".local/share/applications"),
+        home.join(".local/share/flatpak/exports/share/applications"),
+        PathBuf::from("/var/lib/flatpak/exports/share/applications"),
+    ];
+
+    for dir in dirs_to_scan {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.extension().is_some_and(|e| e == "desktop")
+                && let Some(stem) = p.file_stem().and_then(|s| s.to_str())
+                && let Some(meta) = parse_desktop_file(&p)
+                && !meta.icon.is_empty()
+            {
+                let resolved = find_icon_file(&meta.icon);
+                if Path::new(&resolved).is_file() {
+                    map.entry(stem.to_ascii_lowercase())
+                        .or_insert_with(|| resolved.clone());
+                    if let Some(last) = stem.rsplit('.').next() {
+                        map.entry(last.to_ascii_lowercase())
+                            .or_insert_with(|| resolved.clone());
+                    }
+                    map.entry(meta.name.to_ascii_lowercase())
+                        .or_insert_with(|| resolved.clone());
+                }
+            }
+        }
+    }
+    map
+}
+
+pub fn fallback_sni_icon_with_map(
+    id: &str,
+    title: &str,
+    raw_icon: &str,
+    desktop_icons: &HashMap<String, String>,
+) -> String {
     if !raw_icon.trim().is_empty() {
-        return find_icon_file(raw_icon);
+        let resolved = find_icon_file(raw_icon);
+        if Path::new(&resolved).is_file() {
+            return resolved;
+        }
     }
     let key = format!("{} {}", id.to_ascii_lowercase(), title.to_ascii_lowercase());
-    let candidate = if key.contains("copyq") {
+    let candidate = if key.contains("zapzap") || key.contains("whatsapp") {
+        "com.rtosta.zapzap"
+    } else if key.contains("rustdesk") {
+        "rustdesk"
+    } else if key.contains("copyq") {
         "copyq"
     } else if key.contains("openrgb") {
         "org.openrgb.OpenRGB"
@@ -314,14 +547,51 @@ fn fallback_sni_icon(id: &str, title: &str, raw_icon: &str) -> String {
         "ai.storyteller.artcraft-launcher"
     } else if key.contains("kando") {
         "kando"
-    } else if key.contains("kde connect") {
+    } else if key.contains("kde connect") || key.contains("kdeconnect") {
         "kdeconnect"
     } else if key.contains("remmina") {
         "org.remmina.Remmina"
+    } else if key.contains("discord") {
+        "discord"
+    } else if key.contains("telegram") {
+        "org.telegram.desktop"
+    } else if key.contains("steam") {
+        "steam"
+    } else if key.contains("spotify") {
+        "spotify"
+    } else if key.contains("obsidian") {
+        "md.obsidian.Obsidian"
     } else {
-        "application-x-executable-symbolic"
+        ""
     };
-    find_icon_file(candidate)
+    if !candidate.is_empty() {
+        let resolved = find_icon_file(candidate);
+        if Path::new(&resolved).is_file() {
+            return resolved;
+        }
+    }
+
+    // Dynamic lookup in installed .desktop files
+    for probe in [id.to_ascii_lowercase(), title.to_ascii_lowercase()] {
+        let p = probe.trim();
+        if !p.is_empty()
+            && let Some(found) = desktop_icons.get(p)
+        {
+            return found.clone();
+        }
+        for token in p.split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '.') {
+            if token.len() >= 3
+                && let Some(found) = desktop_icons.get(token)
+            {
+                return found.clone();
+            }
+        }
+    }
+
+    if !raw_icon.trim().is_empty() {
+        return raw_icon.trim().to_string();
+    }
+    "application-x-executable-symbolic".to_string()
 }
 
 async fn probe_tray_items() -> Vec<TrayItemInfo> {
@@ -364,8 +634,10 @@ async fn probe_tray_items() -> Vec<TrayItemInfo> {
         }
     }
 
+    let desktop_icons = std::sync::Arc::new(load_all_desktop_icons());
     let mut futs = Vec::with_capacity(targets.len());
     for (bus, path) in targets {
+        let icons_ref = std::sync::Arc::clone(&desktop_icons);
         futs.push(async move {
             let Ok(Ok(prop_out)) = tokio::time::timeout(
                 Duration::from_secs(1),
@@ -397,7 +669,7 @@ async fn probe_tray_items() -> Vec<TrayItemInfo> {
                 title = if id.is_empty() { bus.clone() } else { id.clone() };
             }
             let raw_icon = extract_gdbus_str_prop(&text, "IconName");
-            let icon = fallback_sni_icon(&id, &title, &raw_icon);
+            let icon = fallback_sni_icon_with_map(&id, &title, &raw_icon, &icons_ref);
             let status = extract_gdbus_str_prop(&text, "Status");
             let systemd_unit = map_sni_unit(&id, &title);
             Some(TrayItemInfo {
@@ -408,6 +680,7 @@ async fn probe_tray_items() -> Vec<TrayItemInfo> {
                 icon,
                 status: if status.is_empty() { "Active".to_string() } else { status },
                 systemd_unit,
+                pinned: false,
             })
         });
     }
@@ -534,12 +807,35 @@ pub async fn probe_panel_and_tray() -> PanelAndTrayInfo {
         });
     }
 
-    let (tray_items, managed_indicators) =
+    let (mut tray_items, managed_indicators) =
         tokio::join!(probe_tray_items(), probe_managed_indicators());
+
+    let sh_dir = status_hub_config_dir();
+    let status_hub_active = sh_dir.exists()
+        || applets.iter().any(|a| {
+            a.id == "io.github.marcelogomes90.cosmic-ext-applet-status-hub"
+                && a.segment != PanelSegment::Hidden
+        });
+    if sh_dir.exists() {
+        let order_ids =
+            parse_status_hub_keys(&fs::read_to_string(sh_dir.join("order")).unwrap_or_default());
+        let pinned_ids =
+            parse_status_hub_keys(&fs::read_to_string(sh_dir.join("pinned")).unwrap_or_default());
+        for item in &mut tray_items {
+            item.pinned = pinned_ids.iter().any(|p| p == &item.id);
+        }
+        tray_items.sort_by_key(|item| {
+            order_ids
+                .iter()
+                .position(|o| o == &item.id)
+                .unwrap_or(usize::MAX)
+        });
+    }
 
     PanelAndTrayInfo {
         applets,
         tray_items,
         managed_indicators,
+        status_hub_active,
     }
 }

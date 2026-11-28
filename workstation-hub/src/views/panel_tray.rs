@@ -1,7 +1,7 @@
 use crate::app::{AppModel, Message};
 use crate::models::status::{PanelAppletInfo, PanelSegment};
 use crate::views::{charts, ui};
-use cosmic::iced::{Alignment, Length};
+use cosmic::iced::{Alignment, Border, Color, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, icon, settings};
 use std::path::Path;
@@ -22,15 +22,139 @@ fn render_real_icon(icon_spec: &str, size: u16) -> Element<'static, Message> {
     }
 }
 
-fn applet_row(applet: &PanelAppletInfo) -> Element<'static, Message> {
+fn draggable_panel_tile(
+    applet: &PanelAppletInfo,
+    dragging_id: Option<&str>,
+    hover_id: Option<&str>,
+) -> Element<'static, Message> {
+    let is_dragging = dragging_id == Some(applet.id.as_str());
+    let is_drop_target = dragging_id.is_some()
+        && !is_dragging
+        && hover_id == Some(applet.id.as_str());
+
+    let tile_content = widget::column::with_capacity(2)
+        .spacing(4)
+        .align_x(Alignment::Center)
+        .push(render_real_icon(&applet.icon, 26))
+        .push(widget::text::caption(applet.name.clone()));
+
+    let styled = widget::container(tile_content)
+        .padding([8, 10])
+        .class(cosmic::theme::Container::custom(move |_theme| {
+            let (bg, border_color, width) = if is_dragging {
+                (
+                    Color::from_rgba(0.48, 0.35, 0.97, 0.28),
+                    Color::from_rgb(0.48, 0.35, 0.97),
+                    2.0,
+                )
+            } else if is_drop_target {
+                (
+                    Color::from_rgba(0.16, 0.72, 0.85, 0.25),
+                    Color::from_rgb(0.16, 0.72, 0.85),
+                    2.0,
+                )
+            } else {
+                (
+                    Color::from_rgba(1.0, 1.0, 1.0, 0.05),
+                    Color::from_rgba(1.0, 1.0, 1.0, 0.14),
+                    1.0,
+                )
+            };
+            cosmic::iced::widget::container::Style {
+                background: Some(cosmic::iced::Background::Color(bg)),
+                border: Border {
+                    color: border_color,
+                    width,
+                    radius: 8.0.into(),
+                },
+                ..Default::default()
+            }
+        }));
+
+    let id_press = applet.id.clone();
+    let id_enter = applet.id.clone();
+    let id_release = applet.id.clone();
+    let seg = applet.segment;
+
+    widget::mouse_area(styled)
+        .on_press(Message::StartDragPanelApplet(id_press))
+        .on_enter(Message::HoverDragPanelApplet(Some(id_enter)))
+        .on_exit(Message::HoverDragPanelApplet(None))
+        .on_release(Message::DropPanelAppletOn(id_release, seg))
+        .into()
+}
+
+fn segment_drop_zone<'a>(
+    label: &'static str,
+    seg: PanelSegment,
+    items: &[&PanelAppletInfo],
+    dragging_id: Option<&str>,
+    hover_id: Option<&str>,
+) -> Element<'a, Message> {
+    let mut row = widget::row::with_capacity(items.len().max(1))
+        .spacing(8)
+        .align_y(Alignment::Center);
+
+    if items.is_empty() {
+        row = row.push(widget::text::caption("Solte aqui"));
+    } else {
+        for applet in items {
+            row = row.push(draggable_panel_tile(applet, dragging_id, hover_id));
+        }
+    }
+
+    let header = widget::mouse_area(
+        widget::container(widget::text::caption(label))
+            .padding([4, 8])
+            .class(cosmic::theme::Container::custom(move |_theme| {
+                cosmic::iced::widget::container::Style {
+                    background: Some(cosmic::iced::Background::Color(Color::from_rgba(
+                        1.0, 1.0, 1.0, 0.08,
+                    ))),
+                    border: Border {
+                        color: Color::from_rgba(1.0, 1.0, 1.0, 0.18),
+                        width: 1.0,
+                        radius: 6.0.into(),
+                    },
+                    ..Default::default()
+                }
+            })),
+    )
+    .on_release(Message::DropPanelAppletOn(String::new(), seg));
+
+    widget::column::with_capacity(2)
+        .spacing(6)
+        .push(header)
+        .push(row)
+        .into()
+}
+
+fn applet_row(
+    applet: &PanelAppletInfo,
+    idx_in_seg: usize,
+    seg_len: usize,
+    dragging_id: Option<&str>,
+) -> Element<'static, Message> {
     let visible = applet.segment != PanelSegment::Hidden;
     let id_for_toggle = applet.id.clone();
 
-    let mut actions = widget::row::with_capacity(4)
+    let mut actions = widget::row::with_capacity(6)
         .spacing(6)
         .align_y(Alignment::Center);
 
     if visible {
+        if idx_in_seg > 0 {
+            actions = actions.push(
+                widget::button::standard("↑")
+                    .on_press(Message::MovePanelAppletStep(applet.id.clone(), -1)),
+            );
+        }
+        if idx_in_seg + 1 < seg_len {
+            actions = actions.push(
+                widget::button::standard("↓")
+                    .on_press(Message::MovePanelAppletStep(applet.id.clone(), 1)),
+            );
+        }
         if applet.segment != PanelSegment::Start {
             actions = actions.push(
                 widget::button::standard("Início")
@@ -75,21 +199,41 @@ fn applet_row(applet: &PanelAppletInfo) -> Element<'static, Message> {
         applet.comment.clone()
     };
 
-    settings::item_row(vec![
+    let is_dragging = dragging_id == Some(applet.id.as_str());
+    let title_label = if is_dragging {
+        format!("⠿ {} (arrastando...)", applet.name)
+    } else if visible {
+        format!("⠿ {}", applet.name)
+    } else {
+        applet.name.clone()
+    };
+
+    let row_el = settings::item_row(vec![
         render_real_icon(&applet.icon, 28),
         widget::column::with_capacity(2)
             .spacing(2)
             .width(Length::Fill)
-            .push(widget::text::body(applet.name.clone()))
+            .push(widget::text::body(title_label))
             .push(widget::text::caption(desc))
             .into(),
         actions.into(),
-    ])
-    .into()
+    ]);
+
+    if visible {
+        widget::mouse_area(row_el)
+            .on_press(Message::StartDragPanelApplet(applet.id.clone()))
+            .on_enter(Message::HoverDragPanelApplet(Some(applet.id.clone())))
+            .on_release(Message::DropPanelAppletOn(applet.id.clone(), applet.segment))
+            .into()
+    } else {
+        row_el.into()
+    }
 }
 
 pub fn view(app: &AppModel) -> Element<'_, Message> {
     let info = &app.snapshot.panel_tray_info;
+    let dragging_id = app.dragging_panel_applet.as_deref();
+    let hover_id = app.drag_hover_panel_applet.as_deref();
 
     let header = widget::row::with_capacity(3)
         .spacing(12)
@@ -98,10 +242,31 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         .push(widget::space::horizontal())
         .push(widget::button::standard("Atualizar Ícones").on_press(Message::RefreshSnapshot));
 
+    let start_items: Vec<&PanelAppletInfo> = info
+        .applets
+        .iter()
+        .filter(|a| a.segment == PanelSegment::Start)
+        .collect();
+    let center_items: Vec<&PanelAppletInfo> = info
+        .applets
+        .iter()
+        .filter(|a| a.segment == PanelSegment::Center)
+        .collect();
+    let end_items: Vec<&PanelAppletInfo> = info
+        .applets
+        .iter()
+        .filter(|a| a.segment == PanelSegment::End)
+        .collect();
+    let hidden_items: Vec<&PanelAppletInfo> = info
+        .applets
+        .iter()
+        .filter(|a| a.segment == PanelSegment::Hidden)
+        .collect();
+
     let total_applets = info.applets.len();
-    let start_cnt = info.applets.iter().filter(|a| a.segment == PanelSegment::Start).count();
-    let center_cnt = info.applets.iter().filter(|a| a.segment == PanelSegment::Center).count();
-    let end_cnt = info.applets.iter().filter(|a| a.segment == PanelSegment::End).count();
+    let start_cnt = start_items.len();
+    let center_cnt = center_items.len();
+    let end_cnt = end_items.len();
     let visible_cnt = start_cnt + center_cnt + end_cnt;
     let vis_frac = if total_applets > 0 {
         visible_cnt as f32 / total_applets as f32
@@ -148,7 +313,62 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         Length::Fill,
     );
 
-    // 1. Visual strip of active Tray Icons (with real colorful icons)
+    // 0. Interactive COSMIC Top Panel Strip (Click & Drag to Reorder — includes YapCap, Minimon, etc.)
+    let panel_bar = widget::row::with_capacity(5)
+        .spacing(18)
+        .padding([10, 14])
+        .align_y(Alignment::Start)
+        .push(segment_drop_zone(
+            "Início (Esquerda)",
+            PanelSegment::Start,
+            &start_items,
+            dragging_id,
+            hover_id,
+        ))
+        .push(segment_drop_zone(
+            "Centro",
+            PanelSegment::Center,
+            &center_items,
+            dragging_id,
+            hover_id,
+        ))
+        .push(segment_drop_zone(
+            "Fim (Direita — inclui YapCap, Minimon, Área de Status)",
+            PanelSegment::End,
+            &end_items,
+            dragging_id,
+            hover_id,
+        ));
+
+    let mut panel_preview_sec = settings::section().title(
+        "Prévia Interativa do Painel Superior COSMIC (Clique e arraste um ícone sobre outro para reposicionar)",
+    );
+    if let Some(drag_id) = dragging_id {
+        let drag_name = info
+            .applets
+            .iter()
+            .find(|a| a.id == drag_id)
+            .map(|a| a.name.as_str())
+            .unwrap_or(drag_id);
+        panel_preview_sec = panel_preview_sec.add(settings::item_row(vec![
+            widget::text::body(format!(
+                "Arrastando: {drag_name} — solte sobre outro ícone ou sobre o título de um segmento."
+            ))
+            .width(Length::Fill)
+            .into(),
+            widget::button::standard("Cancelar")
+                .on_press(Message::CancelDragPanelApplet)
+                .into(),
+        ]));
+    }
+    panel_preview_sec = panel_preview_sec.add(widget::scrollable(panel_bar).direction(
+        cosmic::iced::widget::scrollable::Direction::Horizontal(Default::default()),
+    ));
+
+    // 1. Visual strip of active Tray Icons (Click & Drag to reorder via Status Hub!)
+    let dragging_tray = app.dragging_tray_item.as_deref();
+    let hover_tray = app.drag_hover_tray_item.as_deref();
+
     let mut tray_strip = widget::row::with_capacity(12)
         .spacing(10)
         .padding([10, 14])
@@ -160,28 +380,111 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         ));
     } else {
         for item in &info.tray_items {
+            let is_dragging = dragging_tray == Some(item.id.as_str());
+            let is_drop_target =
+                dragging_tray.is_some() && !is_dragging && hover_tray == Some(item.id.as_str());
+            let label = if item.pinned {
+                format!("📌 {}", item.title)
+            } else {
+                item.title.clone()
+            };
             let tile = widget::column::with_capacity(2)
                 .spacing(4)
                 .align_x(Alignment::Center)
                 .push(render_real_icon(&item.icon, 30))
-                .push(widget::text::caption(item.title.clone()));
+                .push(widget::text::caption(label));
 
-            tray_strip = tray_strip.push(
-                widget::button::custom(tile)
-                    .padding([8, 10])
-                    .on_press(Message::ActivateTrayItem(
-                        item.bus_name.clone(),
-                        item.object_path.clone(),
-                    )),
-            );
+            let is_pinned = item.pinned;
+            let styled = widget::container(tile)
+                .padding([8, 10])
+                .class(cosmic::theme::Container::custom(move |_theme| {
+                    let (bg, border_color, width) = if is_dragging {
+                        (
+                            Color::from_rgba(0.48, 0.35, 0.97, 0.28),
+                            Color::from_rgb(0.48, 0.35, 0.97),
+                            2.0,
+                        )
+                    } else if is_drop_target {
+                        (
+                            Color::from_rgba(0.16, 0.72, 0.85, 0.25),
+                            Color::from_rgb(0.16, 0.72, 0.85),
+                            2.0,
+                        )
+                    } else if is_pinned {
+                        (
+                            Color::from_rgba(0.18, 0.75, 0.45, 0.14),
+                            Color::from_rgba(0.18, 0.75, 0.45, 0.45),
+                            1.0,
+                        )
+                    } else {
+                        (
+                            Color::from_rgba(1.0, 1.0, 1.0, 0.05),
+                            Color::from_rgba(1.0, 1.0, 1.0, 0.14),
+                            1.0,
+                        )
+                    };
+                    cosmic::iced::widget::container::Style {
+                        background: Some(cosmic::iced::Background::Color(bg)),
+                        border: Border {
+                            color: border_color,
+                            width,
+                            radius: 8.0.into(),
+                        },
+                        ..Default::default()
+                    }
+                }));
+
+            if info.status_hub_active {
+                let id_press = item.id.clone();
+                let id_enter = item.id.clone();
+                let id_release = item.id.clone();
+                tray_strip = tray_strip.push(
+                    widget::mouse_area(styled)
+                        .on_press(Message::StartDragTrayItem(id_press))
+                        .on_enter(Message::HoverDragTrayItem(Some(id_enter)))
+                        .on_exit(Message::HoverDragTrayItem(None))
+                        .on_release(Message::DropTrayItemOn(id_release)),
+                );
+            } else {
+                tray_strip = tray_strip.push(
+                    widget::button::custom(styled)
+                        .padding(0)
+                        .on_press(Message::ActivateTrayItem(
+                            item.bus_name.clone(),
+                            item.object_path.clone(),
+                        )),
+                );
+            }
         }
     }
 
-    let strip_sec = settings::section()
-        .title("Prévia Visual da Bandeja Ativa (Clique no ícone para abrir/ativar)")
-        .add(widget::scrollable(tray_strip).direction(
-            cosmic::iced::widget::scrollable::Direction::Horizontal(Default::default()),
-        ));
+    let strip_title = if info.status_hub_active {
+        "Bandeja Ativa — Status Hub (Clique e arraste para reordenar • 📌 = Fixado no painel)"
+    } else {
+        "Prévia Visual da Bandeja Ativa (Clique no ícone para abrir/ativar)"
+    };
+    let mut strip_sec = settings::section().title(strip_title);
+    if let Some(drag_id) = dragging_tray {
+        let drag_name = info
+            .tray_items
+            .iter()
+            .find(|i| i.id == drag_id)
+            .map(|i| i.title.as_str())
+            .unwrap_or(drag_id);
+        strip_sec = strip_sec.add(settings::item_row(vec![
+            widget::text::body(format!(
+                "Arrastando na bandeja: {drag_name} — solte sobre outro ícone para reposicionar."
+            ))
+            .width(Length::Fill)
+            .into(),
+            widget::button::standard("Cancelar")
+                .on_press(Message::CancelDragTrayItem)
+                .into(),
+        ]));
+    }
+    strip_sec = strip_sec.add(widget::scrollable(tray_strip).direction(
+        cosmic::iced::widget::scrollable::Direction::Horizontal(Default::default()),
+    ));
 
     // 2. Managed Tray Indicators (Exibir / Ocultar ao vivo)
     let mut managed_sec =
@@ -217,16 +520,42 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
 
     // 3. All active D-Bus StatusNotifierItem apps
     let mut sni_sec = settings::section().title("Apps Ativos na Bandeja (StatusNotifierItem)");
-    for item in &info.tray_items {
-        let mut btns = widget::row::with_capacity(2)
+    let tray_len = info.tray_items.len();
+    for (idx, item) in info.tray_items.iter().enumerate() {
+        let mut btns = widget::row::with_capacity(5)
             .spacing(6)
-            .align_y(Alignment::Center)
-            .push(
-                widget::button::standard("Abrir / Ativar").on_press(Message::ActivateTrayItem(
-                    item.bus_name.clone(),
-                    item.object_path.clone(),
-                )),
+            .align_y(Alignment::Center);
+
+        if info.status_hub_active {
+            if idx > 0 {
+                btns = btns.push(
+                    widget::button::standard("↑")
+                        .on_press(Message::MoveTrayItemStep(item.id.clone(), -1)),
+                );
+            }
+            if idx + 1 < tray_len {
+                btns = btns.push(
+                    widget::button::standard("↓")
+                        .on_press(Message::MoveTrayItemStep(item.id.clone(), 1)),
+                );
+            }
+            let pin_label = if item.pinned {
+                "📌 Na barra"
+            } else {
+                "Gaveta (Fixar)"
+            };
+            btns = btns.push(
+                widget::button::standard(pin_label)
+                    .on_press(Message::ToggleTrayItemPin(item.id.clone())),
             );
+        }
+
+        btns = btns.push(
+            widget::button::standard("Abrir / Ativar").on_press(Message::ActivateTrayItem(
+                item.bus_name.clone(),
+                item.object_path.clone(),
+            )),
+        );
         if let Some(unit) = &item.systemd_unit {
             btns = btns.push(
                 widget::button::destructive("Ocultar").on_press(Message::ToggleTrayIndicator(
@@ -236,19 +565,40 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
             );
         }
 
-        sni_sec = sni_sec.add(settings::item_row(vec![
+        let row_title = if info.status_hub_active {
+            format!(
+                "⠿ {}{}",
+                item.title,
+                if item.pinned { " (Fixado)" } else { "" }
+            )
+        } else {
+            item.title.clone()
+        };
+
+        let row_el = settings::item_row(vec![
             render_real_icon(&item.icon, 26),
             widget::column::with_capacity(2)
                 .spacing(2)
                 .width(Length::Fill)
-                .push(widget::text::body(item.title.clone()))
+                .push(widget::text::body(row_title))
                 .push(widget::text::caption(format!(
                     "ID: {} | Status: {} | D-Bus: {}",
                     item.id, item.status, item.bus_name
                 )))
                 .into(),
             btns.into(),
-        ]));
+        ]);
+
+        if info.status_hub_active {
+            sni_sec = sni_sec.add(
+                widget::mouse_area(row_el)
+                    .on_press(Message::StartDragTrayItem(item.id.clone()))
+                    .on_enter(Message::HoverDragTrayItem(Some(item.id.clone())))
+                    .on_release(Message::DropTrayItemOn(item.id.clone())),
+            );
+        } else {
+            sni_sec = sni_sec.add(row_el);
+        }
     }
 
     // 4. COSMIC Panel Applets grouped just like COSMIC Settings -> Painel -> Miniaplicativos
@@ -257,61 +607,49 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
     let mut end_sec = settings::section().title("Painel COSMIC — Segmento Final");
     let mut hidden_sec = settings::section().title("Miniaplicativos Ocultos / Disponíveis");
 
-    let mut has_start = false;
-    let mut has_center = false;
-    let mut has_end = false;
-    let mut has_hidden = false;
-
-    for applet in &info.applets {
-        match applet.segment {
-            PanelSegment::Start => {
-                start_sec = start_sec.add(applet_row(applet));
-                has_start = true;
-            }
-            PanelSegment::Center => {
-                center_sec = center_sec.add(applet_row(applet));
-                has_center = true;
-            }
-            PanelSegment::End => {
-                end_sec = end_sec.add(applet_row(applet));
-                has_end = true;
-            }
-            PanelSegment::Hidden => {
-                hidden_sec = hidden_sec.add(applet_row(applet));
-                has_hidden = true;
-            }
-        }
+    for (idx, applet) in start_items.iter().enumerate() {
+        start_sec = start_sec.add(applet_row(applet, idx, start_items.len(), dragging_id));
+    }
+    for (idx, applet) in center_items.iter().enumerate() {
+        center_sec = center_sec.add(applet_row(applet, idx, center_items.len(), dragging_id));
+    }
+    for (idx, applet) in end_items.iter().enumerate() {
+        end_sec = end_sec.add(applet_row(applet, idx, end_items.len(), dragging_id));
+    }
+    for (idx, applet) in hidden_items.iter().enumerate() {
+        hidden_sec = hidden_sec.add(applet_row(applet, idx, hidden_items.len(), dragging_id));
     }
 
-    if !has_start {
+    if start_items.is_empty() {
         start_sec = start_sec.add(settings::item(
             "Vazio",
             widget::text::caption("Nenhum miniaplicativo neste segmento."),
         ));
     }
-    if !has_center {
+    if center_items.is_empty() {
         center_sec = center_sec.add(settings::item(
             "Vazio",
             widget::text::caption("Nenhum miniaplicativo neste segmento."),
         ));
     }
-    if !has_end {
+    if end_items.is_empty() {
         end_sec = end_sec.add(settings::item(
             "Vazio",
             widget::text::caption("Nenhum miniaplicativo neste segmento."),
         ));
     }
-    if !has_hidden {
+    if hidden_items.is_empty() {
         hidden_sec = hidden_sec.add(settings::item(
             "Todos ativos",
             widget::text::caption("Todos os miniaplicativos detectados estão visíveis no painel."),
         ));
     }
 
-    let content = widget::column::with_capacity(9)
+    let content = widget::column::with_capacity(10)
         .spacing(16)
         .push(header)
         .push(summary_card)
+        .push(panel_preview_sec)
         .push(strip_sec)
         .push(managed_sec)
         .push(sni_sec)
