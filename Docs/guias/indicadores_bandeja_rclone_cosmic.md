@@ -51,3 +51,20 @@ systemctl --user restart gdrive-indicator.service
 # Reprovisionar ícones, daemon e serviços via módulo 05
 sudo ./scripts/05_rclone_storage.sh --force
 ```
+
+---
+
+## 🧩 Integração com Status Hub & Diferenciação Visual do OneDrive
+
+- **Permissões Flatpak do Status Hub (`scripts/10_cosmic_applets_custom.sh`):** para que o `io.github.marcelogomes90.cosmic-ext-applet-status-hub` consiga renderizar ícones do host (`Google Drive`, `Espanso`, `OneDrive`, `MEGA` e `RustDesk`), o provisionamento aplica automaticamente:
+  ```bash
+  flatpak override --user \
+    --filesystem=xdg-data/icons:ro \
+    --filesystem=xdg-run/tray-icon:ro \
+    io.github.marcelogomes90.cosmic-ext-applet-status-hub
+  ```
+  E o `espanso-indicator.py` utiliza `~/.local/share/icons/hicolor/48x48/apps/espanso.png` (acessível pelo sandbox Flatpak).
+- **Diferenciação visual dos ícones do OneDrive (`scripts/26_winapps_office.sh`):**
+  - **OneDrive Pessoal (`onedrive-pessoal.png`):** nuvem azul com **selo verde**.
+  - **OneDrive MPMS (`onedrive.png`):** nuvem azul com **selo vermelho + letra `M` branca** (gerado via Cairo em todos os tamanhos `16x16` a `256x256`).
+- **Monitor do Sistema (`COSMIC Sysmon`):** o `Minimon` foi substituído por `io.github.leonardo_panseri.cosmic-ext-applet-sysmon` (instalado via Flatpak `cosmic`) para um visual monocromático mais compacto no painel.

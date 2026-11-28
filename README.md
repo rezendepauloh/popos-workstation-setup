@@ -337,10 +337,13 @@ Este ecossistema de provisionamento é construído sobre projetos de código abe
 | **Flatseal** | Gerenciador gráfico de permissões para aplicativos Flatpak | [tchx84/Flatseal](https://github.com/tchx84/Flatseal) |
 | **Tailscale** | Rede mesh VPN segura baseada no protocolo WireGuard | [tailscale/tailscale](https://github.com/tailscale/tailscale) |
 | **Powerlevel10k** | Tema de alta performance para Zsh com suporte visual e git instantâneo | [romkatv/powerlevel10k](https://github.com/romkatv/powerlevel10k) |
-| **COSMIC Applets da Comunidade** | Miniaplicativos para o painel e dock do COSMIC: Now Playing, Minimon, Clima e Drives | [cosmic-utils](https://github.com/cosmic-utils) & [DiegoMMR](https://github.com/DiegoMMR) |
+| **COSMIC Status Hub** | Applet nativo de bandeja (`StatusNotifierItem`) com gaveta compacta, fixação (`pin`) e reordenação ao vivo | [marcelogomes90/cosmic-ext-applet-status-hub](https://github.com/marcelogomes90/cosmic-ext-applet-status-hub) |
+| **COSMIC Sysmon** | Monitor minimalista e monocromático de CPU, RAM, GPU, disco e rede para o painel COSMIC | [leonardo-panseri/cosmic-ext-applet-sysmon](https://github.com/leonardo-panseri/cosmic-ext-applet-sysmon) |
+| **ZapZap** | Cliente WhatsApp Desktop nativo para Linux (Flatpak) | [rafatosta/zapzap](https://github.com/rafatosta/zapzap) |
+| **COSMIC Applets da Comunidade** | Miniaplicativos para o painel e dock do COSMIC: Now Playing, Clima, YapCap e Drives | [cosmic-utils](https://github.com/cosmic-utils) & [DiegoMMR](https://github.com/DiegoMMR) |
 
 ---
 
 ## 📄 Licença & Isenção de Responsabilidade
 
-Este projeto é disponibilizado sob a licença **MIT**. Todos os scripts foram projetados com foco em idempotência, integridade de dados e compatibilidade com o Pop!_OS 24.04 LTS sob o ecossistema COSMIC Desktop.
+Este projeto é disponibilizado sob a licença **[MIT](LICENSE)**. Todos os scripts foram projetados com foco em idempotência, integridade de dados e compatibilidade com o Pop!_OS 24.04 LTS sob o ecossistema COSMIC Desktop.

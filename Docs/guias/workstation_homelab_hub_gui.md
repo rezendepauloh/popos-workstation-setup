@@ -49,3 +49,15 @@
 
 Consulte o guia dedicado passo a passo em:
 👉 [`Docs/guias/compilar_e_instalar_workstation_hub.md`](compilar_e_instalar_workstation_hub.md)
+
+---
+
+## 🎛️ Painel Superior, Status Hub & Licença MIT no App
+
+- **Prévia Interativa do Painel COSMIC (Clique e Arraste):** na aba **Painel & Tray**, todos os miniaplicativos visíveis do painel (`Início`, `Centro` e `Fim` — incluindo `Sysmon`, `YapCap`, `Clima`, `Status Hub`, etc.) podem ser reordenados via **clique e arraste** ou pelos botões `↑` / `↓`, atualizando `plugins_wings` e `plugins_center` ao vivo.
+- **Integração com COSMIC Status Hub (`io.github.marcelogomes90.cosmic-ext-applet-status-hub`):**
+  - Substitui a `Área de Status` padrão por uma gaveta compacta estilo Windows no painel.
+  - Suporta **clique e arraste** para reordenar todos os apps da bandeja (`ZapZap`, `CopyQ`, `Espanso`, `Google Drive`, `OneDrive`, `MEGA`, `RustDesk`, etc.) gravando direto em `~/.config/cosmic/io.github.marcelogomes90.cosmic-ext-applet-status-hub/v1/order`.
+  - Botão **`📌 Na barra` / `Gaveta (Fixar)`** sincronizado ao vivo com `v1/pinned`.
+  - Resolução automática de ícones via arquivos `.desktop` instalados (sistema, usuário e Flatpak) para apps que se registram no D-Bus com `IconName` vazio (como `ZapZap`).
+- **Licença MIT embutida no painel Sobre (Ajuda):** clicar em **Licença MIT** no drawer *Sobre* exibe o texto completo da licença diretamente dentro do aplicativo (`ContextPage::License`), com botões *Voltar* e *Copiar Licença*.
