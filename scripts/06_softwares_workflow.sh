@@ -92,6 +92,8 @@ flatpak install -y --system flathub \
     org.telegram.desktop \
     com.rtosta.zapzap \
     org.localsend.localsend_app \
+    org.gnome.Loupe \
+    com.interversehq.qView \
     com.nextcloud.desktopclient.nextcloud \
     com.github.tchx84.Flatseal \
     org.gnome.Calculator \
