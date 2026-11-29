@@ -8,3 +8,4 @@ pub mod path_locator;
 pub mod probe_service;
 pub mod progress_service;
 pub mod runner_service;
+pub mod tv_diag_service;

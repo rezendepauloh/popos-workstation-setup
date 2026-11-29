@@ -76,6 +76,7 @@ Docs/
 * **Sincronização de Backups do Homelab (umbrelOS):** [Timer Systemd Diário de Baixo Impacto](guias/sincronizacao_backups_homelab.md)
 * **Workstation & Homelab Hub (GUI Nativa COSMIC):** [Arquitetura da Interface](guias/workstation_homelab_hub_gui.md) · [Como Compilar & Instalar no Menu](guias/compilar_e_instalar_workstation_hub.md)
 * **Controle Remoto de Dispositivos na Rede:** [Windows 11, Android Wi-Fi/scrcpy, Samsung Tizen & Alexa](guias/controle_remoto_dispositivos_rede.md)
+* **Diagnóstico & Gerenciamento de Smart TVs (CLI + Hub):** [Samsung Tizen (SDB/API) & SEMP Google TV (Cast/ADB)](guias/diagnostico_gerenciamento_smart_tvs.md)
 
 ---
 

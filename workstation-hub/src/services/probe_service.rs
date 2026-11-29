@@ -1327,6 +1327,30 @@ async fn probe_remote_devices(popos_repo: &Path) -> RemoteDevicesInfo {
         tv_ip: get("REMOTE_TV_IP", ""),
         projector_label: get("REMOTE_PROJECTOR_LABEL", "Projetor Samsung"),
         projector_ip: get("REMOTE_PROJECTOR_IP", ""),
+        semp_tv_label: {
+            let v = get("SEMP_REMOTE_TV_LABEL", "");
+            if v.is_empty() {
+                get("SEMP_REMORTE_TV_LABEL", "Smart TV SEMP (Google TV)")
+            } else {
+                v
+            }
+        },
+        semp_tv_ip: {
+            let v = get("SEMP_REMOTE_TV_IP", "");
+            if v.is_empty() {
+                get("SEMP_REMORTE_TV_IP", "")
+            } else {
+                v
+            }
+        },
+        semp_tv_adb_port: {
+            let v = get("SEMP_REMOTE_TV_ADB_PORT", "");
+            if v.is_empty() {
+                get("SEMP_REMORTE_TV_ADB_PORT", "5555")
+            } else {
+                v
+            }
+        },
         ha_configured: !get("HA_URL", "").is_empty() && !get("HA_TOKEN", "").is_empty(),
         rustdesk_installed,
         rustdesk_service_active,
@@ -1639,6 +1663,11 @@ async fn probe_network_monitor(
     targets.push((
         remote.projector_label.clone(),
         remote.projector_ip.clone(),
+        "LAN",
+    ));
+    targets.push((
+        remote.semp_tv_label.clone(),
+        remote.semp_tv_ip.clone(),
         "LAN",
     ));
     targets.push(("Internet / DNS Cloudflare".to_string(), "1.1.1.1".to_string(), "WAN"));

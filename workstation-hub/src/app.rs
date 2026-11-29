@@ -7,7 +7,7 @@ use crate::models::log_entry::{AnsiColor, LogLine, RunStatus};
 use crate::models::status::{
     DockerImageUpdateInfo, DockerUpdateState, FastTelemetrySample, HomelabAddressMode,
     HomelabNetworkMode, HomelabServiceFilter, HubPaths, SamsungTarget, SystemSnapshot,
-    TelemetryHistory,
+    TelemetryHistory, TvAppFilter, TvDiagnosticsReport,
 };
 use crate::services::doc_service::{
     CATEGORY_ALL, SOURCE_ALL, available_categories, available_sources, discover_all_documents,
@@ -27,6 +27,7 @@ use crate::services::runner_service::{
     build_remote_homelab_logs_command, build_script_command, build_setup_batch_command,
     build_tailscale_command, build_vpn_mpms_command, launch_in_cosmic_term, spawn_pty_command,
 };
+use crate::services::tv_diag_service::collect_tv_diagnostics;
 use crate::views;
 use cosmic::app::context_drawer;
 use cosmic::iced::{Alignment, Length, Subscription};
@@ -56,6 +57,7 @@ pub enum Page {
     WinApps,
     Homelab,
     RemoteDevices,
+    TvDiagnostics,
     Network,
     Vpn,
     Tests,
@@ -112,6 +114,7 @@ pub enum MenuAction {
     GoDocker,
     GoWinApps,
     GoHomelab,
+    GoTvDiagnostics,
     GoNetwork,
     QuickBackupCosmic,
     QuickRepairIdes,
@@ -139,6 +142,7 @@ impl menu::action::MenuAction for MenuAction {
             MenuAction::GoDocker => Message::NavigateTo(Page::Docker),
             MenuAction::GoWinApps => Message::NavigateTo(Page::WinApps),
             MenuAction::GoHomelab => Message::NavigateTo(Page::Homelab),
+            MenuAction::GoTvDiagnostics => Message::NavigateTo(Page::TvDiagnostics),
             MenuAction::GoNetwork => Message::NavigateTo(Page::Network),
             MenuAction::QuickBackupCosmic => Message::RunSystemAction("backup_cosmic_gdrive".to_string()),
             MenuAction::QuickRepairIdes => Message::RunSystemAction("repair_ides".to_string()),
@@ -201,6 +205,18 @@ pub enum Message {
     RustDeskOpen,
     RustDeskToggleService,
     RunSamsungTargetAction(SamsungTarget, String),
+    RefreshTvDiagnostics,
+    TvDiagnosticsLoaded(Result<TvDiagnosticsReport, String>),
+    SelectTvDiagnosticTarget(String),
+    TvDiagAppSearchChanged(String),
+    TvDiagAppFilterChanged(TvAppFilter),
+    TvDiagPackageInputChanged(String),
+    RunTvDiagAction {
+        target: String,
+        action: String,
+        app: Option<String>,
+    },
+    InstallTvPackage(String),
     RunDockerAction(String),
     RunDockerContainerAction {
         name: String,
@@ -375,6 +391,15 @@ pub struct AppModel {
     pub docker_updates_checking: bool,
     pub docker_update_results: HashMap<String, DockerImageUpdateInfo>,
     pub docker_updates_checked_at: Option<String>,
+
+    // TV Diagnostics state
+    pub tv_diag_loading: bool,
+    pub tv_diag_report: Option<TvDiagnosticsReport>,
+    pub tv_diag_error: Option<String>,
+    pub tv_diag_selected: String,
+    pub tv_diag_app_search: String,
+    pub tv_diag_app_filter: TvAppFilter,
+    pub tv_diag_package_input: String,
 }
 
 impl cosmic::Application for AppModel {
@@ -434,6 +459,10 @@ impl cosmic::Application for AppModel {
             .text("Dispositivos (Rede)")
             .data::<Page>(Page::RemoteDevices)
             .icon(icon::from_name("computer-symbolic"));
+        nav.insert()
+            .text("TVs & Diagnóstico")
+            .data::<Page>(Page::TvDiagnostics)
+            .icon(icon::from_name("video-display-symbolic"));
         nav.insert()
             .text("Monitor de Rede")
             .data::<Page>(Page::Network)
@@ -548,6 +577,13 @@ impl cosmic::Application for AppModel {
             docker_updates_checking: false,
             docker_update_results: HashMap::new(),
             docker_updates_checked_at: None,
+            tv_diag_loading: false,
+            tv_diag_report: None,
+            tv_diag_error: None,
+            tv_diag_selected: "tv".to_string(),
+            tv_diag_app_search: String::new(),
+            tv_diag_app_filter: TvAppFilter::All,
+            tv_diag_package_input: String::new(),
         };
 
         app.load_env_for_target(EnvTarget::Popos);
@@ -595,6 +631,7 @@ impl cosmic::Application for AppModel {
                         menu::Item::Button("Docker (Pop!_OS)", None, MenuAction::GoDocker),
                         menu::Item::Button("WinApps & OneDrive", None, MenuAction::GoWinApps),
                         menu::Item::Button("Homelab (umbrelOS)", None, MenuAction::GoHomelab),
+                        menu::Item::Button("TVs & Diagnóstico", None, MenuAction::GoTvDiagnostics),
                         menu::Item::Button("Monitor de Rede", None, MenuAction::GoNetwork),
                     ],
                 ),
@@ -657,6 +694,11 @@ impl cosmic::Application for AppModel {
         self.nav.activate(id);
         let title_task = self.update_title();
         let probe_task = self.spawn_probe_task();
+        let active_page = *self.nav.active_data::<Page>().unwrap_or(&Page::Dashboard);
+        if active_page == Page::TvDiagnostics && self.tv_diag_report.is_none() && !self.tv_diag_loading {
+            let tv_task = self.spawn_tv_diag_task();
+            return Task::batch([title_task, probe_task, tv_task]);
+        }
         Task::batch([title_task, probe_task])
     }
 
@@ -891,7 +933,12 @@ impl cosmic::Application for AppModel {
             }
             Message::NavigateTo(page) => {
                 self.activate_page(page);
-                return self.update_title();
+                let title_task = self.update_title();
+                if page == Page::TvDiagnostics && self.tv_diag_report.is_none() && !self.tv_diag_loading {
+                    let tv_task = self.spawn_tv_diag_task();
+                    return Task::batch([title_task, tv_task]);
+                }
+                return title_task;
             }
 
             // Setup Tab
@@ -1204,6 +1251,105 @@ impl cosmic::Application for AppModel {
                     format!("Samsung ({target}): {action}"),
                     &self.paths.popos_repo,
                     "util/remote-devices/samsung_tv_remote.py",
+                    &args,
+                    false,
+                ) {
+                    Ok(spec) => self.start_command(spec),
+                    Err(e) => self.banner_notice = Some((e, true)),
+                }
+            }
+            Message::RefreshTvDiagnostics => {
+                if self.tv_diag_loading {
+                    return Task::none();
+                }
+                return self.spawn_tv_diag_task();
+            }
+            Message::TvDiagnosticsLoaded(result) => {
+                self.tv_diag_loading = false;
+                match result {
+                    Ok(report) => {
+                        self.tv_diag_error = None;
+                        if !report.devices.iter().any(|d| d.id == self.tv_diag_selected) {
+                            if let Some(first_online) = report
+                                .devices
+                                .iter()
+                                .find(|d| d.online)
+                                .or_else(|| report.devices.first())
+                            {
+                                self.tv_diag_selected = first_online.id.clone();
+                            }
+                        }
+                        self.tv_diag_report = Some(report);
+                    }
+                    Err(e) => {
+                        self.tv_diag_error = Some(e);
+                    }
+                }
+            }
+            Message::SelectTvDiagnosticTarget(id) => {
+                self.tv_diag_selected = id;
+                self.tv_diag_app_search.clear();
+                self.tv_diag_app_filter = TvAppFilter::All;
+            }
+            Message::TvDiagAppSearchChanged(q) => self.tv_diag_app_search = q,
+            Message::TvDiagAppFilterChanged(f) => self.tv_diag_app_filter = f,
+            Message::TvDiagPackageInputChanged(p) => self.tv_diag_package_input = p,
+            Message::RunTvDiagAction {
+                target,
+                action,
+                app,
+            } => {
+                let mut owned_args: Vec<String> = vec!["--target".into(), target.clone()];
+                let label = if let Some(key_name) = action.strip_prefix("key:") {
+                    owned_args.extend([
+                        "--action".into(),
+                        "key".into(),
+                        "--key".into(),
+                        key_name.into(),
+                    ]);
+                    format!("TV ({target}): Tecla {key_name}")
+                } else {
+                    owned_args.extend(["--action".into(), action.clone()]);
+                    if let Some(app_id) = app {
+                        owned_args.extend(["--app".into(), app_id.clone()]);
+                        format!("TV ({target}): {action} ({app_id})")
+                    } else {
+                        format!("TV ({target}): {action}")
+                    }
+                };
+                let arg_refs: Vec<&str> = owned_args.iter().map(|s| s.as_str()).collect();
+                match build_script_command(
+                    label,
+                    &self.paths.popos_repo,
+                    "util/remote-devices/tv_diagnostics.py",
+                    &arg_refs,
+                    false,
+                ) {
+                    Ok(spec) => self.start_command(spec),
+                    Err(e) => self.banner_notice = Some((e, true)),
+                }
+            }
+            Message::InstallTvPackage(target) => {
+                let pkg_path = self.tv_diag_package_input.trim().to_string();
+                if pkg_path.is_empty() {
+                    self.banner_notice = Some((
+                        "Informe o caminho completo do pacote (.wgt ou .apk) para instalar.".to_string(),
+                        true,
+                    ));
+                    return Task::none();
+                }
+                let args = [
+                    "--target",
+                    target.as_str(),
+                    "--action",
+                    "install",
+                    "--package",
+                    pkg_path.as_str(),
+                ];
+                match build_script_command(
+                    format!("TV ({target}): Instalar pacote"),
+                    &self.paths.popos_repo,
+                    "util/remote-devices/tv_diagnostics.py",
                     &args,
                     false,
                 ) {
@@ -2542,6 +2688,7 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
             Page::WinApps => views::winapps::view(self),
             Page::Homelab => views::homelab::view(self),
             Page::RemoteDevices => views::remote::view(self),
+            Page::TvDiagnostics => views::tvs::view(self),
             Page::Network => views::network::view(self),
             Page::Vpn => views::vpn::view(self),
             Page::Tests => views::tests::view(self),
@@ -2671,6 +2818,16 @@ impl AppModel {
         Task::perform(
             async move { collect_snapshot(&paths).await },
             |snap| cosmic::Action::App(Message::SnapshotLoaded(snap)),
+        )
+    }
+
+    fn spawn_tv_diag_task(&mut self) -> Task<cosmic::Action<Message>> {
+        self.tv_diag_loading = true;
+        self.tv_diag_error = None;
+        let repo = self.paths.popos_repo.clone();
+        Task::perform(
+            async move { collect_tv_diagnostics(repo).await },
+            |res| cosmic::Action::App(Message::TvDiagnosticsLoaded(res)),
         )
     }
 

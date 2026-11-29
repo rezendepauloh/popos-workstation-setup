@@ -200,6 +200,7 @@
 │       ├── ha_alexa_remote.sh          # Integração Home Assistant / Alexa TTS
 │       ├── network_scan.sh             # Descoberta LAN (ARP), mDNS e Tailscale
 │       ├── samsung_tv_remote.py        # Controle Tizen LAN (:8001) e Wake-on-LAN
+│       ├── tv_diagnostics.py           # Diagnóstico, apps, SDB/ADB e sideload (Samsung Tizen + SEMP Google TV)
 │       └── win_remote.sh               # Windows 11 via OpenSSH, RDP e Wake-on-LAN
 │   └── update-antigravity/
 │       └── update_antigravity.sh       # Atualização do Google Antigravity IDE com patch de cedilha/Wayland

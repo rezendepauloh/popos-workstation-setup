@@ -11,6 +11,7 @@ pub mod settings;
 pub mod setup;
 pub mod system;
 pub mod tests;
+pub mod tvs;
 pub mod ui;
 pub mod utils;
 pub mod vpn;

@@ -790,3 +790,82 @@ fn test_panel_applet_reorder_step_and_drag_drop() {
     let icon = fallback_sni_icon_with_map("ZapZap", "ZapZap", "", &map);
     assert!(icon.contains("zapzap"), "esperava ícone do zapzap, obtido: {icon}");
 }
+
+#[test]
+fn test_tv_diagnostics_json_parser_and_error_handling() {
+    use workstation_hub::services::tv_diag_service::parse_tv_diagnostics_json;
+
+    let sample = r#"{
+        "timestamp": "2026-11-29 14:00:00",
+        "local_ips": ["10.0.0.10"],
+        "devices": [
+            {
+                "id": "projector",
+                "label": "Projetor Samsung",
+                "platform": "tizen",
+                "platform_label": "Samsung Tizen",
+                "ip": "10.0.0.13",
+                "mac": "aa:bb:cc:dd:ee:01",
+                "configured": true,
+                "online": true,
+                "latency_ms": 11.5,
+                "device_name": "Projetor Teste",
+                "model_name": "SP-LSP3BLAXZA",
+                "os_version": "Tizen 6.5",
+                "resolution": "1920x1080",
+                "power_state": "on",
+                "developer_mode": true,
+                "sdb_connected": true,
+                "open_ports": [8001, 26101],
+                "health_score": 88,
+                "summary": {
+                    "total_apps": 2,
+                    "active_apps": 2,
+                    "unused_apps": 0,
+                    "dev_mode_apps": 1,
+                    "store_apps": 1,
+                    "total_apps_bytes": 52428800,
+                    "duplicate_titles": []
+                },
+                "alerts": [{"level": "ok", "title": "TV saudável", "detail": "Tudo certo"}],
+                "apps": [
+                    {
+                        "title": "Jellyfin",
+                        "app_id": "AprZAARz4r.Jellyfin",
+                        "package_name": "AprZAARz4r",
+                        "hub_id": "AprZAARz4r.Jellyfin",
+                        "size_bytes": 15728640,
+                        "use_count": 8,
+                        "is_dev_mode": true,
+                        "is_removable": true,
+                        "source": "Dev Mode (SDB)"
+                    }
+                ],
+                "maintenance_tips": ["Cold Reboot"]
+            },
+            {
+                "id": "semp",
+                "label": "Smart TV SEMP (Google TV)",
+                "platform": "android_tv",
+                "platform_label": "Google TV / Android TV",
+                "ip": "10.0.0.65",
+                "configured": true,
+                "online": true,
+                "open_ports": [6466, 8008],
+                "health_score": 100
+            }
+        ]
+    }"#;
+
+    let report = parse_tv_diagnostics_json(sample).expect("JSON válido deve ser parseado");
+    assert_eq!(report.devices.len(), 2);
+    assert_eq!(report.devices[0].id, "projector");
+    assert_eq!(report.devices[0].health_score, 88);
+    assert_eq!(report.devices[0].apps.len(), 1);
+    assert!(report.devices[0].apps[0].is_dev_mode);
+    assert_eq!(report.devices[1].id, "semp");
+    assert_eq!(report.devices[1].platform, "android_tv");
+
+    assert!(parse_tv_diagnostics_json("").is_err());
+    assert!(parse_tv_diagnostics_json("{invalido").is_err());
+}

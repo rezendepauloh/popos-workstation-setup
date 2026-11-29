@@ -90,10 +90,154 @@ pub struct RemoteDevicesInfo {
     pub tv_ip: String,
     pub projector_label: String,
     pub projector_ip: String,
+    pub semp_tv_label: String,
+    pub semp_tv_ip: String,
+    pub semp_tv_adb_port: String,
     pub ha_configured: bool,
     pub rustdesk_installed: bool,
     pub rustdesk_service_active: bool,
     pub rustdesk_id: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TvAppFilter {
+    #[default]
+    All,
+    MostUsed,
+    Unused,
+    DevMode,
+}
+
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+pub struct TvAlert {
+    #[serde(default)]
+    pub level: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+pub struct TvAppInfo {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub app_id: String,
+    #[serde(default)]
+    pub package_name: String,
+    #[serde(default)]
+    pub hub_id: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub install_date: String,
+    #[serde(default)]
+    pub size_bytes: u64,
+    #[serde(default)]
+    pub use_count: u64,
+    #[serde(default)]
+    pub is_dev_mode: bool,
+    #[serde(default)]
+    pub is_removable: bool,
+    #[serde(default)]
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+pub struct TvDiagSummary {
+    #[serde(default)]
+    pub total_apps: usize,
+    #[serde(default)]
+    pub active_apps: usize,
+    #[serde(default)]
+    pub unused_apps: usize,
+    #[serde(default)]
+    pub dev_mode_apps: usize,
+    #[serde(default)]
+    pub store_apps: usize,
+    #[serde(default)]
+    pub total_apps_bytes: u64,
+    #[serde(default)]
+    pub duplicate_titles: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+pub struct TvDeviceDiagnostic {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub platform: String,
+    #[serde(default)]
+    pub platform_label: String,
+    #[serde(default)]
+    pub ip: String,
+    #[serde(default)]
+    pub mac: String,
+    #[serde(default)]
+    pub configured: bool,
+    #[serde(default)]
+    pub online: bool,
+    #[serde(default)]
+    pub latency_ms: Option<f32>,
+    #[serde(default)]
+    pub device_name: String,
+    #[serde(default)]
+    pub model_name: String,
+    #[serde(default)]
+    pub model_code: String,
+    #[serde(default)]
+    pub os_version: String,
+    #[serde(default)]
+    pub resolution: String,
+    #[serde(default)]
+    pub cpu_arch: String,
+    #[serde(default)]
+    pub power_state: String,
+    #[serde(default)]
+    pub developer_mode: bool,
+    #[serde(default)]
+    pub developer_ip: String,
+    #[serde(default)]
+    pub sdb_connected: bool,
+    #[serde(default)]
+    pub adb_connected: bool,
+    #[serde(default)]
+    pub open_ports: Vec<u16>,
+    #[serde(default)]
+    pub ram_used_mb: Option<f32>,
+    #[serde(default)]
+    pub ram_total_mb: Option<f32>,
+    #[serde(default)]
+    pub ram_used_percent: Option<f32>,
+    #[serde(default)]
+    pub storage_used_mb: Option<f32>,
+    #[serde(default)]
+    pub storage_total_mb: Option<f32>,
+    #[serde(default)]
+    pub storage_used_percent: Option<f32>,
+    #[serde(default)]
+    pub health_score: u8,
+    #[serde(default)]
+    pub summary: TvDiagSummary,
+    #[serde(default)]
+    pub alerts: Vec<TvAlert>,
+    #[serde(default)]
+    pub apps: Vec<TvAppInfo>,
+    #[serde(default)]
+    pub maintenance_tips: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+pub struct TvDiagnosticsReport {
+    #[serde(default)]
+    pub timestamp: String,
+    #[serde(default)]
+    pub local_ips: Vec<String>,
+    #[serde(default)]
+    pub devices: Vec<TvDeviceDiagnostic>,
 }
 
 #[derive(Debug, Clone, Default)]

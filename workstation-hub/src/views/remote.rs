@@ -78,6 +78,7 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
     let tablet_net_label = format!("{} ({mode_suffix})", rd.tablet_label);
     let tv_net_label = rd.tv_label.clone();
     let proj_net_label = rd.projector_label.clone();
+    let semp_net_label = rd.semp_tv_label.clone();
     let ha_net_label = "Home Assistant";
 
     let device_probes = [
@@ -86,6 +87,7 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         ("Tablet", tablet_net_label.as_str(), None),
         ("Smart TV", tv_net_label.as_str(), None),
         ("Projetor", proj_net_label.as_str(), None),
+        ("TV SEMP", semp_net_label.as_str(), None),
         ("Home Assistant", ha_net_label, None),
     ];
 
@@ -335,6 +337,74 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         SamsungTarget::Projector,
     );
 
+    let semp_btns = ui::wrap_row(vec![
+        ui::btn_suggested(
+            "Diagnóstico & Apps",
+            Message::NavigateTo(crate::app::Page::TvDiagnostics),
+        )
+        .into(),
+        ui::btn_standard(
+            "Ligar (WoL)",
+            Message::RunTvDiagAction {
+                target: "semp".to_string(),
+                action: "wol".to_string(),
+                app: None,
+            },
+        )
+        .into(),
+        ui::btn_destructive(
+            "Power (ADB)",
+            Message::RunTvDiagAction {
+                target: "semp".to_string(),
+                action: "key:KEY_POWER".to_string(),
+                app: None,
+            },
+        )
+        .into(),
+        ui::btn_standard(
+            "Home (ADB)",
+            Message::RunTvDiagAction {
+                target: "semp".to_string(),
+                action: "key:KEY_HOME".to_string(),
+                app: None,
+            },
+        )
+        .into(),
+        ui::btn_standard(
+            "Limpar Cache (ADB)",
+            Message::RunTvDiagAction {
+                target: "semp".to_string(),
+                action: "clear-cache".to_string(),
+                app: None,
+            },
+        )
+        .into(),
+    ]);
+
+    let semp_addr = if rd.semp_tv_ip.is_empty() {
+        "Configure SEMP_REMOTE_TV_IP no .env".to_string()
+    } else {
+        format!("{}:{}", rd.semp_tv_ip, rd.semp_tv_adb_port)
+    };
+
+    let semp_sec = settings::section()
+        .title(format!("📺 {} (Google TV / Android TV)", rd.semp_tv_label))
+        .add(
+            settings::item::builder("Endereço & Acesso")
+                .description("Monitor secundário / Google TV. Diagnóstico completo na aba TVs & Diagnóstico.")
+                .control(device_status_widget(
+                    app,
+                    &semp_net_label,
+                    if rd.semp_tv_ip.is_empty() {
+                        Some(false)
+                    } else {
+                        None
+                    },
+                    semp_addr,
+                )),
+        )
+        .add(widget::container(semp_btns).padding(4));
+
     // 6. Alexa / Home Assistant & Apple
     let alexa_ctrl = ui::wrap_row(vec![
         widget::text_input("Falar na Alexa (TTS via Home Assistant)...", &app.alexa_tts_input)
@@ -373,7 +443,7 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                 .control(charts::status_pill("mDNS / LocalSend / USB", charts::COLOR_MUTED)),
         );
 
-    let col = widget::column::with_capacity(9)
+    let col = widget::column::with_capacity(10)
         .spacing(space_m)
         .push(header)
         .push(overview_card)
@@ -383,6 +453,7 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         .push(tablet_sec)
         .push(tv_sec)
         .push(projector_sec)
+        .push(semp_sec)
         .push(other_sec);
 
     ui::page_scroll(col)
