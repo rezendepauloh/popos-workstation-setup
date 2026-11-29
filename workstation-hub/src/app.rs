@@ -273,6 +273,7 @@ pub enum Message {
     FastTelemetryTick,
     FastTelemetryLoaded(FastTelemetrySample),
     ConsoleProgressTick,
+    WindowFocusChanged(bool),
 
     // Settings & .env Editor
     PoposPathInputChanged(String),
@@ -302,6 +303,7 @@ pub struct AppModel {
     pub telemetry: TelemetryHistory,
     pub is_probing: bool,
     pub is_fast_probing: bool,
+    pub window_focused: bool,
     pub banner_notice: Option<(String, bool)>,
     pub dragging_panel_applet: Option<String>,
     pub drag_hover_panel_applet: Option<String>,
@@ -481,6 +483,7 @@ impl cosmic::Application for AppModel {
             telemetry: TelemetryHistory::default(),
             is_probing: true,
             is_fast_probing: false,
+            window_focused: true,
             banner_notice: None,
             dragging_panel_applet: None,
             drag_hover_panel_applet: None,
@@ -717,45 +720,59 @@ impl cosmic::Application for AppModel {
             )
         });
 
-        let tick_sub = Subscription::run(|| {
-            cosmic::iced::stream::channel(
-                4,
-                move |mut emitter: futures::channel::mpsc::Sender<Message>| async move {
-                    use futures::SinkExt;
-                    let mut interval = tokio::time::interval(std::time::Duration::from_secs(10));
-                    loop {
-                        interval.tick().await;
-                        if emitter.send(Message::AutoProbeTick).await.is_err() {
-                            break;
-                        }
-                    }
-                },
-            )
-        });
-
-        let fast_tick_sub = Subscription::run(|| {
-            cosmic::iced::stream::channel(
-                4,
-                move |mut emitter: futures::channel::mpsc::Sender<Message>| async move {
-                    use futures::SinkExt;
-                    let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
-                    loop {
-                        interval.tick().await;
-                        if emitter.send(Message::FastTelemetryTick).await.is_err() {
-                            break;
-                        }
-                    }
-                },
-            )
-        });
-
-        let progress_sub = if self.process_handle.is_some() {
+        let tick_sub = if self.window_focused {
             Subscription::run(|| {
                 cosmic::iced::stream::channel(
                     4,
                     move |mut emitter: futures::channel::mpsc::Sender<Message>| async move {
                         use futures::SinkExt;
-                        let mut interval = tokio::time::interval(std::time::Duration::from_millis(350));
+                        let mut interval =
+                            tokio::time::interval(std::time::Duration::from_secs(10));
+                        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                        loop {
+                            interval.tick().await;
+                            if emitter.send(Message::AutoProbeTick).await.is_err() {
+                                break;
+                            }
+                        }
+                    },
+                )
+            })
+        } else {
+            Subscription::none()
+        };
+
+        let fast_tick_sub = if self.window_focused {
+            Subscription::run(|| {
+                cosmic::iced::stream::channel(
+                    4,
+                    move |mut emitter: futures::channel::mpsc::Sender<Message>| async move {
+                        use futures::SinkExt;
+                        let mut interval =
+                            tokio::time::interval(std::time::Duration::from_secs(2));
+                        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                        loop {
+                            interval.tick().await;
+                            if emitter.send(Message::FastTelemetryTick).await.is_err() {
+                                break;
+                            }
+                        }
+                    },
+                )
+            })
+        } else {
+            Subscription::none()
+        };
+
+        let progress_sub = if self.process_handle.is_some() && self.window_focused {
+            Subscription::run(|| {
+                cosmic::iced::stream::channel(
+                    4,
+                    move |mut emitter: futures::channel::mpsc::Sender<Message>| async move {
+                        use futures::SinkExt;
+                        let mut interval =
+                            tokio::time::interval(std::time::Duration::from_millis(350));
+                        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
                         loop {
                             interval.tick().await;
                             if emitter.send(Message::ConsoleProgressTick).await.is_err() {
@@ -769,7 +786,17 @@ impl cosmic::Application for AppModel {
             Subscription::none()
         };
 
-        Subscription::batch([runner_sub, tick_sub, fast_tick_sub, progress_sub])
+        let focus_sub = cosmic::iced::event::listen_with(|event, _status, _id| match event {
+            cosmic::iced::Event::Window(cosmic::iced::window::Event::Focused) => {
+                Some(Message::WindowFocusChanged(true))
+            }
+            cosmic::iced::Event::Window(cosmic::iced::window::Event::Unfocused) => {
+                Some(Message::WindowFocusChanged(false))
+            }
+            _ => None,
+        });
+
+        Subscription::batch([runner_sub, tick_sub, fast_tick_sub, progress_sub, focus_sub])
     }
 
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
@@ -2333,16 +2360,25 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
             Message::ConsoleHeightChanged(h) => self.console_height = h,
             Message::LogPreviewHeightChanged(h) => self.log_preview_height = h,
             Message::AutoProbeTick => {
-                if self.process_handle.is_none() && !self.is_probing {
+                if self.window_focused && self.process_handle.is_none() && !self.is_probing {
+                    self.is_probing = true;
                     return self.spawn_probe_task();
                 }
             }
             Message::FastTelemetryTick => {
-                if !self.is_fast_probing {
+                if self.window_focused && !self.is_fast_probing {
                     self.is_fast_probing = true;
                     return Task::perform(probe_fast_telemetry(), |s| {
                         cosmic::Action::App(Message::FastTelemetryLoaded(s))
                     });
+                }
+            }
+            Message::WindowFocusChanged(focused) => {
+                let was_unfocused = !self.window_focused;
+                self.window_focused = focused;
+                if focused && was_unfocused && self.process_handle.is_none() && !self.is_probing {
+                    self.is_probing = true;
+                    return self.spawn_probe_task();
                 }
             }
             Message::FastTelemetryLoaded(s) => {
