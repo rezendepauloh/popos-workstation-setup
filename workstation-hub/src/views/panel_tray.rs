@@ -1,5 +1,5 @@
 use crate::app::{AppModel, Message};
-use crate::models::status::{PanelAppletInfo, PanelSegment};
+use crate::models::status::{PanelAppletInfo, PanelSegment, PanelTarget};
 use crate::views::{charts, ui};
 use cosmic::iced::{Alignment, Border, Color, Length};
 use cosmic::prelude::*;
@@ -232,38 +232,61 @@ fn applet_row(
 
 pub fn view(app: &AppModel) -> Element<'_, Message> {
     let info = &app.snapshot.panel_tray_info;
+    let active_tab = app.panel_tray_tab;
+    let is_dock = active_tab == PanelTarget::Dock;
+    let active_applets: &[PanelAppletInfo] = if is_dock {
+        &info.dock_applets
+    } else {
+        &info.applets
+    };
     let dragging_id = app.dragging_panel_applet.as_deref();
     let hover_id = app.drag_hover_panel_applet.as_deref();
 
     let header = widget::row::with_capacity(3)
         .spacing(12)
         .align_y(Alignment::Center)
-        .push(widget::text::title2("Painel Superior & Bandeja (Tray)"))
+        .push(widget::text::title2("Painel, Dock & Bandeja (Tray)"))
         .push(widget::space::horizontal())
         .push(widget::button::standard("Atualizar Ícones").on_press(Message::RefreshSnapshot));
 
-    let start_items: Vec<&PanelAppletInfo> = info
-        .applets
+    let tab_panel_btn = if !is_dock {
+        widget::button::suggested("Painel Superior & Tray")
+    } else {
+        widget::button::standard("Painel Superior & Tray")
+    }
+    .on_press(Message::SelectPanelTrayTab(PanelTarget::Panel));
+
+    let tab_dock_btn = if is_dock {
+        widget::button::suggested("Dock Inferior")
+    } else {
+        widget::button::standard("Dock Inferior")
+    }
+    .on_press(Message::SelectPanelTrayTab(PanelTarget::Dock));
+
+    let subtabs = widget::row::with_capacity(2)
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .push(tab_panel_btn)
+        .push(tab_dock_btn);
+
+    let start_items: Vec<&PanelAppletInfo> = active_applets
         .iter()
         .filter(|a| a.segment == PanelSegment::Start)
         .collect();
-    let center_items: Vec<&PanelAppletInfo> = info
-        .applets
+    let center_items: Vec<&PanelAppletInfo> = active_applets
         .iter()
         .filter(|a| a.segment == PanelSegment::Center)
         .collect();
-    let end_items: Vec<&PanelAppletInfo> = info
-        .applets
+    let end_items: Vec<&PanelAppletInfo> = active_applets
         .iter()
         .filter(|a| a.segment == PanelSegment::End)
         .collect();
-    let hidden_items: Vec<&PanelAppletInfo> = info
-        .applets
+    let hidden_items: Vec<&PanelAppletInfo> = active_applets
         .iter()
         .filter(|a| a.segment == PanelSegment::Hidden)
         .collect();
 
-    let total_applets = info.applets.len();
+    let total_applets = active_applets.len();
     let start_cnt = start_items.len();
     let center_cnt = center_items.len();
     let end_cnt = end_items.len();
@@ -314,6 +337,16 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
     );
 
     // 0. Interactive COSMIC Top Panel Strip (Click & Drag to Reorder — includes YapCap, Minimon, etc.)
+    let scope_name = if is_dock {
+        "Dock Inferior COSMIC"
+    } else {
+        "Painel Superior COSMIC"
+    };
+    let end_zone_label = if is_dock {
+        "Fim (Direita)"
+    } else {
+        "Fim (Direita — inclui Sysmon, Status Hub)"
+    };
     let panel_bar = widget::row::with_capacity(5)
         .spacing(18)
         .padding([10, 14])
@@ -333,19 +366,18 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
             hover_id,
         ))
         .push(segment_drop_zone(
-            "Fim (Direita — inclui YapCap, Minimon, Área de Status)",
+            end_zone_label,
             PanelSegment::End,
             &end_items,
             dragging_id,
             hover_id,
         ));
 
-    let mut panel_preview_sec = settings::section().title(
-        "Prévia Interativa do Painel Superior COSMIC (Clique e arraste um ícone sobre outro para reposicionar)",
-    );
+    let mut panel_preview_sec = settings::section().title(format!(
+        "Prévia Interativa — {scope_name} (Clique e arraste um ícone sobre outro para reposicionar)"
+    ));
     if let Some(drag_id) = dragging_id {
-        let drag_name = info
-            .applets
+        let drag_name = active_applets
             .iter()
             .find(|a| a.id == drag_id)
             .map(|a| a.name.as_str())
@@ -601,10 +633,10 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         }
     }
 
-    // 4. COSMIC Panel Applets grouped just like COSMIC Settings -> Painel -> Miniaplicativos
-    let mut start_sec = settings::section().title("Painel COSMIC — Segmento Inicial");
-    let mut center_sec = settings::section().title("Painel COSMIC — Segmento Central");
-    let mut end_sec = settings::section().title("Painel COSMIC — Segmento Final");
+    // 4. COSMIC Panel/Dock Applets grouped by segment
+    let mut start_sec = settings::section().title(format!("{scope_name} — Segmento Inicial"));
+    let mut center_sec = settings::section().title(format!("{scope_name} — Segmento Central"));
+    let mut end_sec = settings::section().title(format!("{scope_name} — Segmento Final"));
     let mut hidden_sec = settings::section().title("Miniaplicativos Ocultos / Disponíveis");
 
     for (idx, applet) in start_items.iter().enumerate() {
@@ -645,14 +677,18 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
         ));
     }
 
-    let content = widget::column::with_capacity(10)
+    let mut content = widget::column::with_capacity(11)
         .spacing(16)
         .push(header)
+        .push(subtabs)
         .push(summary_card)
-        .push(panel_preview_sec)
-        .push(strip_sec)
-        .push(managed_sec)
-        .push(sni_sec)
+        .push(panel_preview_sec);
+
+    if !is_dock {
+        content = content.push(strip_sec).push(managed_sec).push(sni_sec);
+    }
+
+    content = content
         .push(start_sec)
         .push(center_sec)
         .push(end_sec)

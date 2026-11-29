@@ -404,9 +404,17 @@ pub struct ManagedIndicatorInfo {
     pub active: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PanelTarget {
+    #[default]
+    Panel,
+    Dock,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct PanelAndTrayInfo {
     pub applets: Vec<PanelAppletInfo>,
+    pub dock_applets: Vec<PanelAppletInfo>,
     pub tray_items: Vec<TrayItemInfo>,
     pub managed_indicators: Vec<ManagedIndicatorInfo>,
     pub status_hub_active: bool,

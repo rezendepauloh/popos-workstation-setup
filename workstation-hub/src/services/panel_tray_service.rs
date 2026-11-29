@@ -1,5 +1,6 @@
 use crate::models::status::{
-    ManagedIndicatorInfo, PanelAndTrayInfo, PanelAppletInfo, PanelSegment, TrayItemInfo,
+    ManagedIndicatorInfo, PanelAndTrayInfo, PanelAppletInfo, PanelSegment, PanelTarget,
+    TrayItemInfo,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -7,10 +8,14 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::process::Command;
 
-fn cosmic_panel_dir() -> PathBuf {
+fn cosmic_target_dir(target: PanelTarget) -> PathBuf {
+    let sub = match target {
+        PanelTarget::Panel => "cosmic/com.system76.CosmicPanel.Panel/v1",
+        PanelTarget::Dock => "cosmic/com.system76.CosmicPanel.Dock/v1",
+    };
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("/tmp"))
-        .join("cosmic/com.system76.CosmicPanel.Panel/v1")
+        .join(sub)
 }
 
 fn status_hub_config_dir() -> PathBuf {
@@ -250,8 +255,12 @@ pub fn reorder_before_in_lists(
     true
 }
 
-pub fn set_applet_segment(applet_id: &str, target: PanelSegment) -> Result<(), String> {
-    let dir = cosmic_panel_dir();
+pub fn set_applet_segment_for(
+    panel_target: PanelTarget,
+    applet_id: &str,
+    target: PanelSegment,
+) -> Result<(), String> {
+    let dir = cosmic_target_dir(panel_target);
     let (mut start, mut center, mut end) = read_panel_lists(&dir)?;
 
     start.retain(|id| id != applet_id);
@@ -268,8 +277,12 @@ pub fn set_applet_segment(applet_id: &str, target: PanelSegment) -> Result<(), S
     write_panel_lists(&dir, &start, &center, &end)
 }
 
-pub fn move_applet_step(applet_id: &str, delta: isize) -> Result<(), String> {
-    let dir = cosmic_panel_dir();
+pub fn move_applet_step_for(
+    panel_target: PanelTarget,
+    applet_id: &str,
+    delta: isize,
+) -> Result<(), String> {
+    let dir = cosmic_target_dir(panel_target);
     let (mut start, mut center, mut end) = read_panel_lists(&dir)?;
     if reorder_step_in_lists(&mut start, &mut center, &mut end, applet_id, delta) {
         write_panel_lists(&dir, &start, &center, &end)?;
@@ -277,14 +290,22 @@ pub fn move_applet_step(applet_id: &str, delta: isize) -> Result<(), String> {
     Ok(())
 }
 
-pub fn move_applet_before(
+pub fn move_applet_before_for(
+    panel_target: PanelTarget,
     source_id: &str,
     target_id: &str,
     target_segment: PanelSegment,
 ) -> Result<(), String> {
-    let dir = cosmic_panel_dir();
+    let dir = cosmic_target_dir(panel_target);
     let (mut start, mut center, mut end) = read_panel_lists(&dir)?;
-    if reorder_before_in_lists(&mut start, &mut center, &mut end, source_id, target_id, target_segment) {
+    if reorder_before_in_lists(
+        &mut start,
+        &mut center,
+        &mut end,
+        source_id,
+        target_id,
+        target_segment,
+    ) {
         write_panel_lists(&dir, &start, &center, &end)?;
     }
     Ok(())
@@ -751,24 +772,28 @@ async fn probe_managed_indicators() -> Vec<ManagedIndicatorInfo> {
     out
 }
 
-pub async fn probe_panel_and_tray() -> PanelAndTrayInfo {
-    let dir = cosmic_panel_dir();
+fn probe_applets_for(
+    target: PanelTarget,
+    base_desktop_map: &HashMap<String, DesktopEntryMeta>,
+) -> Vec<PanelAppletInfo> {
+    let dir = cosmic_target_dir(target);
     let wings_raw = fs::read_to_string(dir.join("plugins_wings")).unwrap_or_default();
     let center_raw = fs::read_to_string(dir.join("plugins_center")).unwrap_or_default();
 
     let (start_ids, end_ids) = parse_panel_wings(&wings_raw);
     let center_ids = parse_panel_center(&center_raw);
 
-    let mut desktop_map = load_desktop_applets();
+    let mut seen = std::collections::HashSet::new();
     let mut applets = Vec::new();
 
     let mut push_id = |id: &str, seg: PanelSegment| {
-        if let Some(meta) = desktop_map.remove(id) {
+        seen.insert(id.to_string());
+        if let Some(meta) = base_desktop_map.get(id) {
             applets.push(PanelAppletInfo {
                 id: id.to_string(),
-                name: meta.name,
-                comment: meta.comment,
-                icon: meta.icon,
+                name: meta.name.clone(),
+                comment: meta.comment.clone(),
+                icon: meta.icon.clone(),
                 segment: seg,
             });
         } else {
@@ -792,20 +817,30 @@ pub async fn probe_panel_and_tray() -> PanelAndTrayInfo {
         push_id(id, PanelSegment::End);
     }
 
-    let mut hidden: Vec<(String, DesktopEntryMeta)> = desktop_map.into_iter().collect();
+    let mut hidden: Vec<(&String, &DesktopEntryMeta)> = base_desktop_map
+        .iter()
+        .filter(|(id, _)| !seen.contains(id.as_str()))
+        .collect();
     hidden.sort_by(|a, b| a.1.name.cmp(&b.1.name));
     for (id, meta) in hidden {
         if id == "com.system76.CosmicSettings.Panel" {
             continue;
         }
         applets.push(PanelAppletInfo {
-            id,
-            name: meta.name,
-            comment: meta.comment,
-            icon: meta.icon,
+            id: id.clone(),
+            name: meta.name.clone(),
+            comment: meta.comment.clone(),
+            icon: meta.icon.clone(),
             segment: PanelSegment::Hidden,
         });
     }
+    applets
+}
+
+pub async fn probe_panel_and_tray() -> PanelAndTrayInfo {
+    let desktop_map = load_desktop_applets();
+    let applets = probe_applets_for(PanelTarget::Panel, &desktop_map);
+    let dock_applets = probe_applets_for(PanelTarget::Dock, &desktop_map);
 
     let (mut tray_items, managed_indicators) =
         tokio::join!(probe_tray_items(), probe_managed_indicators());
@@ -834,6 +869,7 @@ pub async fn probe_panel_and_tray() -> PanelAndTrayInfo {
 
     PanelAndTrayInfo {
         applets,
+        dock_applets,
         tray_items,
         managed_indicators,
         status_hub_active,

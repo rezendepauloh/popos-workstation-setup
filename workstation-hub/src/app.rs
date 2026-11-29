@@ -215,6 +215,7 @@ pub enum Message {
     ApplyOpenRgbHex,
     OpenRgbSetColor(String),
     RunNetworkAction(String),
+    SelectPanelTrayTab(crate::models::status::PanelTarget),
     SetPanelAppletSegment(String, crate::models::status::PanelSegment),
     MovePanelAppletStep(String, isize),
     StartDragPanelApplet(String),
@@ -305,6 +306,7 @@ pub struct AppModel {
     pub is_fast_probing: bool,
     pub window_focused: bool,
     pub banner_notice: Option<(String, bool)>,
+    pub panel_tray_tab: crate::models::status::PanelTarget,
     pub dragging_panel_applet: Option<String>,
     pub drag_hover_panel_applet: Option<String>,
     pub dragging_tray_item: Option<String>,
@@ -485,6 +487,7 @@ impl cosmic::Application for AppModel {
             is_fast_probing: false,
             window_focused: true,
             banner_notice: None,
+            panel_tray_tab: crate::models::status::PanelTarget::Panel,
             dragging_panel_applet: None,
             drag_hover_panel_applet: None,
             dragging_tray_item: None,
@@ -1800,11 +1803,23 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                     cleanup_file: None,
                 });
             }
+            Message::SelectPanelTrayTab(tab) => {
+                self.panel_tray_tab = tab;
+                self.dragging_panel_applet = None;
+                self.drag_hover_panel_applet = None;
+                self.dragging_tray_item = None;
+                self.drag_hover_tray_item = None;
+            }
             Message::SetPanelAppletSegment(id, seg) => {
-                match crate::services::panel_tray_service::set_applet_segment(&id, seg) {
+                let target = self.panel_tray_tab;
+                match crate::services::panel_tray_service::set_applet_segment_for(target, &id, seg) {
                     Ok(()) => {
+                        let scope = match target {
+                            crate::models::status::PanelTarget::Panel => "Painel COSMIC",
+                            crate::models::status::PanelTarget::Dock => "Dock COSMIC",
+                        };
                         self.banner_notice = Some((
-                            format!("Painel COSMIC atualizado ({id})"),
+                            format!("{scope} atualizado ({id})"),
                             false,
                         ));
                         let paths = self.paths.clone();
@@ -1820,10 +1835,15 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                 }
             }
             Message::MovePanelAppletStep(id, delta) => {
-                match crate::services::panel_tray_service::move_applet_step(&id, delta) {
+                let target = self.panel_tray_tab;
+                match crate::services::panel_tray_service::move_applet_step_for(target, &id, delta) {
                     Ok(()) => {
+                        let scope = match target {
+                            crate::models::status::PanelTarget::Panel => "Painel COSMIC",
+                            crate::models::status::PanelTarget::Dock => "Dock COSMIC",
+                        };
                         self.banner_notice = Some((
-                            format!("Ordem do Painel COSMIC atualizada ({id})"),
+                            format!("Ordem do {scope} atualizada ({id})"),
                             false,
                         ));
                         let paths = self.paths.clone();
@@ -1936,7 +1956,8 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                 if let Some(source_id) = source_opt
                     && source_id != target_id
                 {
-                    match crate::services::panel_tray_service::move_applet_before(
+                    match crate::services::panel_tray_service::move_applet_before_for(
+                        self.panel_tray_tab,
                         &source_id,
                         &target_id,
                         target_seg,
