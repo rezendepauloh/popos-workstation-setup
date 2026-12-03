@@ -228,6 +228,44 @@ class TestDocsAndUtils(unittest.TestCase):
             rel_md = os.path.relpath(md_path, ROOT_DIR)
             self.assertTrue(has_h1, f"Documento sem título H1 ('# ...'): {rel_md}")
 
+    def test_08_env_example_documents_daemon_and_remote_env_vars(self):
+        """Variáveis de configuração lidas via os.environ.get() em daemons/utilitários devem constar no .env.example."""
+        env_example_path = os.path.join(ROOT_DIR, ".env.example")
+        self.assertTrue(os.path.isfile(env_example_path), ".env.example ausente na raiz do repositório.")
+        with open(env_example_path, "r", encoding="utf-8") as f:
+            env_example = f.read()
+
+        # Ignora variáveis padrão de sistema operacional / XDG / desktop
+        system_vars = {
+            "HOME", "USER", "PATH", "DISPLAY", "WAYLAND_DISPLAY",
+            "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+            "XDG_CURRENT_DESKTOP", "DBUS_SESSION_BUS_ADDRESS",
+            "SUDO_USER", "PKEXEC_UID", "LANG", "LC_ALL", "SHELL",
+            "PWD", "TERM", "TZ", "TMPDIR",
+        }
+        env_get_re = re.compile(r'os\.environ\.get\(\s*["\']([A-Z][A-Z0-9_]+)["\']')
+
+        py_files = sorted(
+            glob.glob(os.path.join(DAEMONS_DIR, "*.py"))
+            + glob.glob(os.path.join(UTIL_DIR, "**", "*.py"), recursive=True)
+        )
+        missing = []
+        for py_path in py_files:
+            with open(py_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            for var in sorted(set(env_get_re.findall(content))):
+                if var in system_vars:
+                    continue
+                if not re.search(rf"^\s*#?\s*{re.escape(var)}\s*=", env_example, re.MULTILINE):
+                    rel_py = os.path.relpath(py_path, ROOT_DIR)
+                    missing.append(f"{var} (usada em {rel_py})")
+
+        self.assertEqual(
+            missing,
+            [],
+            "Variáveis de ambiente ausentes no .env.example:\n  - " + "\n  - ".join(missing),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
