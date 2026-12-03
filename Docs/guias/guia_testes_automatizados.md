@@ -1,5 +1,7 @@
 # 🧪 Guia da Suíte de Testes Automatizados
 
+<!-- doc-ref: tests/unit/test_docs_and_utils.py::TestDocsAndUtils -->
+
 > Referência completa para executar, depurar e expandir os testes unitários, de integração, sandbox Docker e testes Rust do repositório **Pop!_OS 24.04 LTS (COSMIC) Workstation Setup**.
 
 ---

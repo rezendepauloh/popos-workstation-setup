@@ -103,7 +103,8 @@ Antes de concluir qualquer resposta onde houve alteração de código ou configu
 
 ### ✅ Definition of Done (Checklist Rápido antes de Responder)
 - [ ] Novos scripts `.sh`/`.py` receberam `chmod +x`.
-- [ ] `./setup_popos.sh --test` executado com **0 falhas e 0 erros**.
+- [ ] `./setup_popos.sh --test` executado com **0 falhas e 0 erros** (inclui *Docs as Code*, `<!-- doc-ref: ... -->`, flags CLI e `.env.example`).
+- [ ] Se `git diff` alterou comportamento visível, verifique `rg 'doc-ref:' Docs/` e atualize os guias impactados.
 - [ ] `git status -sb` e `git diff --stat` conferidos (sem arquivos temporários/sujos).
 - [ ] **Não executar `git commit` nem `git push` automaticamente** — aguardar solicitação explícita do usuário.
 

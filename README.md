@@ -301,6 +301,7 @@ sudo ./setup_popos.sh --force
 Limpa travas residuais (`code.lock`), caches corrompidos de GPU/Dawn do Wayland e reaplica flags de estabilidade:
 ```bash
 ./setup_popos.sh --repair-ides
+# (ou pelo alias: ./setup_popos.sh --fix-ides)
 ```
 
 ### 🖥️ Interface Gráfica Nativa COSMIC (`workstation-hub`):

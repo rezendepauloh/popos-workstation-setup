@@ -266,6 +266,77 @@ class TestDocsAndUtils(unittest.TestCase):
             "Variáveis de ambiente ausentes no .env.example:\n  - " + "\n  - ".join(missing),
         )
 
+    def test_09_doc_ref_symbols_exist_in_code(self):
+        """Referências <!-- doc-ref: arquivo::simbolo --> nos Markdowns devem apontar para símbolos reais."""
+        import ast
+
+        doc_ref_re = re.compile(r"<!--\s*doc-ref:\s*([^\s>]+?)\s*-->")
+        md_files = [
+            os.path.join(ROOT_DIR, "README.md"),
+            os.path.join(ROOT_DIR, "AGENTS.md"),
+        ] + sorted(glob.glob(os.path.join(DOCS_DIR, "**", "*.md"), recursive=True))
+
+        errors = []
+        refs_found = 0
+        for md_path in md_files:
+            with open(md_path, "r", encoding="utf-8") as f:
+                content = re.sub(r"`[^`]+`", "", _strip_fenced_code_blocks(f.read()))
+            rel_md = os.path.relpath(md_path, ROOT_DIR)
+            for ref in doc_ref_re.findall(content):
+                refs_found += 1
+                if "::" in ref:
+                    rel_file, symbol = ref.split("::", 1)
+                else:
+                    rel_file, symbol = ref, None
+                abs_file = os.path.normpath(os.path.join(ROOT_DIR, rel_file))
+                if not os.path.isfile(abs_file):
+                    errors.append(f"{rel_md}: arquivo não encontrado em doc-ref '{ref}'")
+                    continue
+                if not symbol:
+                    continue
+
+                with open(abs_file, "r", encoding="utf-8") as sf:
+                    src = sf.read()
+                if abs_file.endswith(".py"):
+                    tree = ast.parse(src, filename=abs_file)
+                    defined = {
+                        node.name
+                        for node in ast.walk(tree)
+                        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                    }
+                    if symbol not in defined:
+                        errors.append(f"{rel_md}: símbolo Python '{symbol}' não encontrado em {rel_file}")
+                elif abs_file.endswith(".rs"):
+                    if not re.search(rf"\b(?:fn|struct|enum|trait|mod|const|type)\s+{re.escape(symbol)}\b", src):
+                        errors.append(f"{rel_md}: símbolo Rust '{symbol}' não encontrado em {rel_file}")
+                elif abs_file.endswith(".sh"):
+                    if not re.search(rf"(?:^|\s)(?:function\s+)?{re.escape(symbol)}\s*\(\)|^{re.escape(symbol)}=", src, re.MULTILINE):
+                        errors.append(f"{rel_md}: símbolo Bash '{symbol}' não encontrado em {rel_file}")
+
+        self.assertGreater(refs_found, 0, "Nenhuma referência <!-- doc-ref: ... --> encontrada nos Markdowns.")
+        self.assertEqual(
+            errors,
+            [],
+            "Referências doc-ref quebradas:\n  - " + "\n  - ".join(errors),
+        )
+
+    def test_10_orchestrator_cli_flags_documented_in_readme(self):
+        """Flags CLI (--flag) do setup_popos.sh devem estar documentadas no README.md."""
+        with open(os.path.join(ROOT_DIR, "setup_popos.sh"), "r", encoding="utf-8") as f:
+            orchestrator = f.read()
+        with open(os.path.join(ROOT_DIR, "README.md"), "r", encoding="utf-8") as f:
+            readme = f.read()
+
+        # Extrai flags --nome usadas em cases/condicionais do orquestrador
+        flags = set(re.findall(r'(?<!\w)(--[a-z][a-z0-9-]+)\b', orchestrator))
+        ignored = {"--help"}
+        missing = sorted(flag for flag in flags if flag not in ignored and flag not in readme)
+        self.assertEqual(
+            missing,
+            [],
+            f"Flags CLI do setup_popos.sh não documentadas no README.md: {missing}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

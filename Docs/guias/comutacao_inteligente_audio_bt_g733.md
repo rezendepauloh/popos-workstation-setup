@@ -1,5 +1,8 @@
 # 🎧 Comutação Inteligente de Áudio — QCY H3S (Bluetooth) & Logitech G733 (HID++ 2.0)
 
+<!-- doc-ref: scripts/daemons/bt-audio-switcher.py::parse_g733_adc_packet -->
+<!-- doc-ref: scripts/daemons/bt-audio-switcher.py::select_fallback_sink -->
+
 > Guia técnico do daemon [`scripts/daemons/bt-audio-switcher.py`](../../scripts/daemons/bt-audio-switcher.py), responsável por alternar automaticamente a saída de áudio padrão do **PipeWire/PulseAudio** entre headsets sem fio e as caixas de som internas no **Pop!_OS 24.04 LTS (COSMIC)**.
 
 ---
