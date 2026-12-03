@@ -76,7 +76,7 @@ No setup do Pop!_OS, garantimos que todos os pré-requisitos ideais já estejam 
    * `~/.icons/default/index.theme` configurado com `Inherits=Bibata-Modern-Classic`.
    * GSettings configurado com `org.gnome.desktop.interface cursor-theme 'Bibata-Modern-Classic'`.
 3. **Idempotência no Script Oficial:**
-   * Registrado e preservado em [`scripts/14_cosmic_theme_restore.sh`](../scripts/14_cosmic_theme_restore.sh).
+   * Registrado e preservado em [`scripts/14_cosmic_theme_restore.sh`](../../scripts/14_cosmic_theme_restore.sh).
 
 > [!NOTE]
 > **Recomendação Atual:** Manter o uso normal do sistema. O efeito de crescimento cumpre seu papel ergonômico de localização, e a nitidez em janelas client-side será gradualmente unificada com a evolução do protocolo `wp_cursor_shape_v1` nas atualizações automáticas do Pop!_OS.

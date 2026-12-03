@@ -1,6 +1,6 @@
-### 📱 Guia de Backup e Restauração de Dispositivos Android via ADB
+# 📱 Guia de Backup e Restauração de Dispositivos Android via ADB
 
-Este guia detalha o fluxo prático e seguro para realizar o backup completo, formatação (restauração aos padrões de fábrica) e restauração de dados para aparelhos Android (Xiaomi/MIUI, Samsung, Motorola, etc.) utilizando os utilitários [backup_android.sh](util/android-backup/backup_android.sh) e [restore_android.sh](util/android-backup/restore_android.sh).
+Este guia detalha o fluxo prático e seguro para realizar o backup completo, formatação (restauração aos padrões de fábrica) e restauração de dados para aparelhos Android (Xiaomi/MIUI, Samsung, Motorola, etc.) utilizando os utilitários [backup_android.sh](../../util/android-backup/backup_android.sh) e [restore_android.sh](../../util/android-backup/restore_android.sh).
 
 ---
 

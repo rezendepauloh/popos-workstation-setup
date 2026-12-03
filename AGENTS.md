@@ -96,7 +96,8 @@ Antes de concluir qualquer resposta onde houve alteração de código ou configu
    - **Nenhuma alteração deve ser entregue com testes falhando.**
 2. **Validar Sintaxe e Permissões**:
    - Todo script `.sh` ou `.py` novo em `scripts/`, `scripts/daemons/` ou `util/` deve receber `chmod +x`.
-3. **Manter a Documentação Sincronizada**:
+3. **Manter a Documentação Sincronizada (Validado Automaticamente):**
+   - A suíte `tests/unit/test_docs_and_utils.py` (executada em `./setup_popos.sh --test`) atua como **barreira automática (Docs as Code)**: falha caso algum módulo (`scripts/XX_*.sh`), daemon (`scripts/daemons/*.py`), utilitário (`util/`), teste (`tests/`) ou documento (`Docs/`) fique sem indexação em `README.md`, `AGENTS.md`, `Docs/README.md` ou `Docs/guias/guia_testes_automatizados.md`, ou caso existam links Markdown relativos quebrados ou documentos em `Docs/` sem título `# H1`.
    - 📖 **`README.md`**: Atualize a árvore de diretórios e a seção de destaques sempre que criar novos módulos, daemons ou flags.
    - 📋 **`Docs/`**: Quando investigar ou solucionar um bug complexo do COSMIC/Wayland/Hardware, documente a causa-raiz e a solução em `Docs/`.
 

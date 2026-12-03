@@ -38,7 +38,7 @@ Este documento descreve como funciona a arquitetura do **WinApps** via Docker (`
 
 ## 🚀 2. Passo a Passo Inicial: Subir o Windows
 
-O módulo [`scripts/26_winapps_office.sh`](scripts/26_winapps_office.sh) instala todas as dependências e cria o utilitário `winapps-vm`.
+O módulo [`scripts/26_winapps_office.sh`](../../scripts/26_winapps_office.sh) instala todas as dependências e cria o utilitário `winapps-vm`.
 
 ### 2.1. Iniciar o container Windows
 No terminal, execute:
@@ -169,7 +169,7 @@ Para evitar ter que abrir a VM ou janelas do Windows apenas para acessar arquivo
    - Exibe o ícone em vetor SVG oficial da Microsoft Fluent Cloud (`Icon=onedrive`).
    - Clicar nele abre instantaneamente a pasta `~/OneDrive_MPMS` no Nautilus.
 2. **Indicador Nativo no Painel Superior (Bandeja / StatusArea):**
-   - O daemon [`scripts/daemons/onedrive-indicator.py`](scripts/daemons/onedrive-indicator.py) opera via protocolo nativo Wayland **StatusNotifierItem** (`AyatanaAppIndicator3`), residindo no canto superior direito do painel COSMIC (`com.system76.CosmicAppletStatusArea`).
+   - O daemon [`scripts/daemons/onedrive-indicator.py`](../../scripts/daemons/onedrive-indicator.py) opera via protocolo nativo Wayland **StatusNotifierItem** (`AyatanaAppIndicator3`), residindo no canto superior direito do painel COSMIC (`com.system76.CosmicAppletStatusArea`).
    - Gerenciado pelo serviço systemd de usuário `onedrive-indicator.service` (`systemctl --user`).
    - Apresenta status em tempo real (`● OneDrive MPMS: Conectado` / `○ Desconectado` / `⏳ Sincronizando...`).
    - Menu com ações rápidas com 1 clique:

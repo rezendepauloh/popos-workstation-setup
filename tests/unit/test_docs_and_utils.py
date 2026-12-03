@@ -1,24 +1,34 @@
 # -*- coding: utf-8 -*-
 """
-Testes Unitários: Integridade da Documentação (Docs/) & Utilitários (Samsung TV Remote, Daemons Auxiliares)
+Testes Unitários: Integridade da Documentação (Docs as Code) & Utilitários
 Garante que:
-1. Todos os guias e issues em Docs/guias/ e Docs/issues/ estejam indexados em Docs/README.md e README.md.
+1. Todos os documentos em Docs/{guias,issues,planejamento,relatorios}/ estejam indexados em Docs/README.md e README.md.
 2. O utilitário util/remote-devices/samsung_tv_remote.py valide corretamente IP, MAC, .env e Wake-on-LAN.
-3. Os daemons auxiliares espanso-indicator.py e form_runner.py existam, sejam executáveis e válidos.
+3. Os daemons auxiliares espanso-indicator.py e form_runner.py existam e sejam executáveis.
+4. Todos os módulos (scripts/XX_*.sh), daemons (scripts/daemons/*.py), utilitários (util/) e testes (tests/) estejam documentados.
+5. Não existam links Markdown relativos quebrados em README.md, AGENTS.md e Docs/**/*.md.
+6. Todo arquivo .md em Docs/ possua um título H1 ('# ...') válido para o leitor Wiki do workstation-hub.
 """
 
 import glob
 import importlib.util
 import os
+import re
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DOCS_DIR = os.path.join(ROOT_DIR, "Docs")
+SCRIPTS_DIR = os.path.join(ROOT_DIR, "scripts")
+DAEMONS_DIR = os.path.join(SCRIPTS_DIR, "daemons")
+UTIL_DIR = os.path.join(ROOT_DIR, "util")
+TESTS_DIR = os.path.join(ROOT_DIR, "tests")
 SAMSUNG_REMOTE_PATH = os.path.join(
-    ROOT_DIR, "util", "remote-devices", "samsung_tv_remote.py"
+    UTIL_DIR, "remote-devices", "samsung_tv_remote.py"
 )
+
+_MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 
 
 def _load_module(name, path):
@@ -28,17 +38,30 @@ def _load_module(name, path):
     return mod
 
 
+def _strip_fenced_code_blocks(text):
+    """Remove blocos cercados por ``` para evitar falsos positivos em exemplos de código."""
+    lines = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            lines.append(line)
+    return "\n".join(lines)
+
+
 class TestDocsAndUtils(unittest.TestCase):
-    """Valida integridade dos índices de documentação e utilitários standalone."""
+    """Valida integridade da documentação (Docs as Code) e utilitários standalone."""
 
     def test_01_all_docs_guides_and_issues_indexed_in_readmes(self):
-        """Todo .md em Docs/guias/ e Docs/issues/ deve estar indexado em Docs/README.md e README.md."""
+        """Todo .md em Docs/{guias,issues,planejamento,relatorios}/ deve estar indexado em Docs/README.md e README.md."""
         with open(os.path.join(ROOT_DIR, "README.md"), "r", encoding="utf-8") as f:
             root_readme = f.read()
         with open(os.path.join(DOCS_DIR, "README.md"), "r", encoding="utf-8") as f:
             docs_readme = f.read()
 
-        for subdir in ("guias", "issues"):
+        for subdir in ("guias", "issues", "planejamento", "relatorios"):
             md_files = sorted(glob.glob(os.path.join(DOCS_DIR, subdir, "*.md")))
             self.assertGreater(len(md_files), 0, f"Nenhum .md encontrado em Docs/{subdir}/")
             for filepath in md_files:
@@ -99,9 +122,111 @@ class TestDocsAndUtils(unittest.TestCase):
     def test_04_auxiliary_daemons_exist_and_are_executable(self):
         """espanso-indicator.py e form_runner.py devem existir com permissão executável."""
         for daemon_name in ("espanso-indicator.py", "form_runner.py"):
-            path = os.path.join(ROOT_DIR, "scripts", "daemons", daemon_name)
+            path = os.path.join(DAEMONS_DIR, daemon_name)
             self.assertTrue(os.path.isfile(path), f"Daemon ausente: {daemon_name}")
             self.assertTrue(os.access(path, os.X_OK), f"Daemon sem permissão +x: {daemon_name}")
+
+    def test_05_all_modules_daemons_utils_and_tests_documented(self):
+        """Todo módulo, daemon, utilitário e arquivo de teste deve estar documentado."""
+        with open(os.path.join(ROOT_DIR, "README.md"), "r", encoding="utf-8") as f:
+            root_readme = f.read()
+        with open(os.path.join(ROOT_DIR, "AGENTS.md"), "r", encoding="utf-8") as f:
+            agents_md = f.read()
+        with open(
+            os.path.join(DOCS_DIR, "guias", "guia_testes_automatizados.md"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            tests_guide = f.read()
+
+        # 1. Módulos scripts/XX_*.sh
+        for mod_path in sorted(glob.glob(os.path.join(SCRIPTS_DIR, "[0-9][0-9]_*.sh"))):
+            fname = os.path.basename(mod_path)
+            self.assertIn(fname, root_readme, f"Módulo scripts/{fname} ausente no README.md")
+            self.assertIn(fname, agents_md, f"Módulo scripts/{fname} ausente no AGENTS.md")
+
+        # 2. Daemons scripts/daemons/*.py
+        for daemon_path in sorted(glob.glob(os.path.join(DAEMONS_DIR, "*.py"))):
+            fname = os.path.basename(daemon_path)
+            self.assertIn(fname, root_readme, f"Daemon scripts/daemons/{fname} ausente no README.md")
+            self.assertIn(fname, agents_md, f"Daemon scripts/daemons/{fname} ausente no AGENTS.md")
+
+        # 3. Utilitários util/<subdir>/<script>
+        for subdir in sorted(os.listdir(UTIL_DIR)):
+            sub_path = os.path.join(UTIL_DIR, subdir)
+            if not os.path.isdir(sub_path):
+                continue
+            self.assertIn(f"{subdir}/", agents_md, f"Pasta util/{subdir}/ ausente no AGENTS.md")
+            for ext in ("*.sh", "*.py"):
+                for util_script in sorted(glob.glob(os.path.join(sub_path, ext))):
+                    fname = os.path.basename(util_script)
+                    self.assertIn(
+                        fname,
+                        root_readme,
+                        f"Utilitário util/{subdir}/{fname} ausente no README.md",
+                    )
+
+        # 4. Arquivos de teste tests/{unit,integration}/test_*.py
+        for suite in ("unit", "integration"):
+            for test_path in sorted(glob.glob(os.path.join(TESTS_DIR, suite, "test_*.py"))):
+                fname = os.path.basename(test_path)
+                self.assertIn(
+                    fname,
+                    tests_guide,
+                    f"Teste tests/{suite}/{fname} ausente em Docs/guias/guia_testes_automatizados.md",
+                )
+
+    def test_06_no_broken_relative_markdown_links(self):
+        """Links Markdown relativos em README.md, AGENTS.md e Docs/**/*.md devem apontar para alvos existentes."""
+        md_files = [
+            os.path.join(ROOT_DIR, "README.md"),
+            os.path.join(ROOT_DIR, "AGENTS.md"),
+        ] + sorted(glob.glob(os.path.join(DOCS_DIR, "**", "*.md"), recursive=True))
+
+        broken = []
+        for md_path in md_files:
+            base_dir = os.path.dirname(md_path)
+            with open(md_path, "r", encoding="utf-8") as f:
+                cleaned = _strip_fenced_code_blocks(f.read())
+
+            for match in _MD_LINK_RE.finditer(cleaned):
+                target = match.group(1).strip()
+                if (
+                    not target
+                    or target.startswith(("http://", "https://", "mailto:", "#", "file://"))
+                ):
+                    continue
+                target_path = target.split("#", 1)[0].split("?", 1)[0]
+                if not target_path:
+                    continue
+                resolved = os.path.normpath(os.path.join(base_dir, target_path))
+                rel_resolved = os.path.relpath(resolved, ROOT_DIR)
+                # Ignora artefatos gitignored/runtime (Logs/, temp/, config/ssl/) ausentes em clones limpos
+                if (
+                    rel_resolved == "Logs"
+                    or rel_resolved.startswith(("Logs/", "Docs/temp/", "temp/", "config/ssl/"))
+                    or target_path in ("Logs",)
+                ):
+                    continue
+                if not os.path.exists(resolved):
+                    rel_md = os.path.relpath(md_path, ROOT_DIR)
+                    broken.append(f"{rel_md} -> {target}")
+
+        self.assertEqual(
+            broken,
+            [],
+            "Links Markdown relativos quebrados encontrados:\n  - " + "\n  - ".join(broken),
+        )
+
+    def test_07_all_docs_have_valid_h1_title(self):
+        """Todo .md em Docs/ deve conter um título H1 ('# ...') para indexação no Wiki do workstation-hub."""
+        md_files = sorted(glob.glob(os.path.join(DOCS_DIR, "**", "*.md"), recursive=True))
+        self.assertGreater(len(md_files), 0)
+        for md_path in md_files:
+            with open(md_path, "r", encoding="utf-8") as f:
+                has_h1 = any(line.startswith("# ") and len(line.strip()) > 2 for line in f)
+            rel_md = os.path.relpath(md_path, ROOT_DIR)
+            self.assertTrue(has_h1, f"Documento sem título H1 ('# ...'): {rel_md}")
 
 
 if __name__ == "__main__":
