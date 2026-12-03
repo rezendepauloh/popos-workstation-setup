@@ -30,8 +30,8 @@ Pilares fundamentais:
 │   ├── 06_softwares_workflow.sh        # Apps de produtividade, Flatpaks base, Espanso v2.4.1 (Wayland) e Kando v3.0.0
 │   ├── 07_powershell7.sh               # PowerShell 7 (pwsh), Oh My Posh e módulos do Google Drive
 │   ├── 08_antigravity_ide.sh           # Google Antigravity IDE, perfil AppArmor e flags nativas Wayland
-│   ├── 09_onlyoffice_padrao.sh         # Associações XDG MIME para OnlyOffice e Nautilus
-│   ├── 10_cosmic_applets_custom.sh     # Applets COSMIC (Now Playing, Minimon System Monitor, Weather)
+│   ├── 09_onlyoffice_padrao.sh         # Associações XDG MIME para ArtCraft Suite (WordCraft, GridCraft, DeckCraft) e Nautilus
+│   ├── 10_cosmic_applets_custom.sh     # Applets COSMIC (Now Playing, Sysmon, Status Hub, Weather, YapCap, Drives)
 │   ├── 11_mouse_gaming.sh              # Logitech G502 X via ratbagctl (1000Hz, flat profile, macros onboard)
 │   ├── 12_wacom_tablet.sh              # Driver kernel wacom.ko, modo canhoto 180° no COSMIC e ExpressKeys daemon
 │   ├── 13_kando_restore.sh             # Restauração do Kando Pie Menu (useFixedPosition: false, atalho COSMIC Ctrl+Shift+F10)
@@ -52,17 +52,19 @@ Pilares fundamentais:
 │   ├── 28_limpeza_otimizacao.sh        # Limpeza final, Docker socket on-demand, PipeWire low-latency e backups
 │   └── daemons/                        # Daemons em Python gerenciados por systemd / hooks APT
 │       ├── alt-numpad-daemon.py        # Emulador de Alt Codes do Windows no Numpad via evdev/uinput
-│       ├── bt-audio-switcher.py        # Comutação automática para fone Bluetooth (QCY H3S) e caixas de som
+│       ├── bt-audio-switcher.py        # Comutação automática de áudio (QCY H3S Bluetooth, Logitech G733 HID++ 2.0 e caixas de som)
 │       ├── espanso-indicator.py        # Ícone de bandeja StatusNotifierItem (AyatanaAppIndicator3) para Espanso
+│       ├── form_runner.py              # Formulários gráficos GTK3 com injeção de foco para Espanso
 │       ├── onedrive-indicator.py       # Indicador de bandeja StatusNotifierItem para Microsoft OneDrive (MPMS)
 │       ├── patch_cedilla_electron.py   # Patch binário idempotente (ui::CharacterComposer) para ' + c = ç e aspas
+│       ├── rclone-cloud-indicator.py   # Indicador de bandeja StatusNotifierItem para Google Drive, OneDrive Pessoal e MEGA
 │       └── wacom-expresskeys-daemon.py # Daemon evdev/uinput para ExpressKeys e Touch Ring da Wacom Intuos Pro S
 ├── tests/                              # Suíte de Testes Automatizados (Unitários & Integração)
 │   ├── run_all.py                      # Executor unificado com relatório colorido ANSI (./setup_popos.sh --test)
 │   ├── test_in_docker.sh               # Sandbox completo em container Docker com binários de hardware mockados
 │   ├── unit/                           # Testes de sintaxe Bash/Python, 00_comum.sh e lógica dos daemons/patches
 │   └── integration/                    # Testes do orquestrador CLI, coerência de módulos e transformações JSON/RON
-├── util/                               # Utilitários standalone (android-backup/, docker-update/ e update-antigravity/)
+├── util/                               # Utilitários standalone (android-backup/, docker-update/, remote-devices/, update-antigravity/ e winapps/)
 ├── workstation-hub/                    # GUI nativa COSMIC (Rust + libcosmic) desacoplada da CLI (Cargo.toml, justfile, src/, res/, tests/)
 └── Docs/                               # Documentação técnica profunda, guias e relatórios de issues upstream
 ```

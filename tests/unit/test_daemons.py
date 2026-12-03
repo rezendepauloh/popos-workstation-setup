@@ -7,7 +7,9 @@ sem tocar em dispositivos /dev/input reais nem binários do sistema.
 
 import importlib.util
 import os
+import sys
 import tempfile
+import types
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -15,7 +17,60 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 DAEMONS_DIR = os.path.join(ROOT_DIR, 'scripts', 'daemons')
 
 
+def _ensure_evdev_stub():
+    """Fornece stub mínimo de evdev/ecodes caso python3-evdev não esteja instalado no sandbox."""
+    if "evdev" in sys.modules:
+        return
+    try:
+        import evdev  # noqa: F401
+        return
+    except ImportError:
+        pass
+
+    class _EcodesModule(types.ModuleType):
+        def __getattr__(self, name):
+            val = abs(hash(name)) % 10000 + 1000
+            setattr(self, name, val)
+            return val
+
+    evdev_mod = types.ModuleType("evdev")
+    ecodes_mod = _EcodesModule("evdev.ecodes")
+    # Constantes utilizadas por alt-numpad-daemon.py e wacom-expresskeys-daemon.py
+    _codes = {
+        "EV_KEY": 1,
+        "EV_ABS": 3,
+        "EV_REL": 2,
+        "EV_SYN": 0,
+        "REL_WHEEL": 8,
+        "ABS_WHEEL": 8,
+        "KEY_LEFTALT": 56,
+        "KEY_RIGHTALT": 100,
+        "KEY_LEFTCTRL": 29,
+        "KEY_LEFTSHIFT": 42,
+        "KEY_KP0": 82, "KEY_KP1": 79, "KEY_KP2": 80, "KEY_KP3": 81,
+        "KEY_KP4": 75, "KEY_KP5": 76, "KEY_KP6": 77, "KEY_KP7": 71,
+        "KEY_KP8": 72, "KEY_KP9": 73,
+        "KEY_U": 22, "KEY_ENTER": 28,
+        "KEY_0": 11, "KEY_1": 2, "KEY_2": 3, "KEY_3": 4, "KEY_4": 5,
+        "KEY_5": 6, "KEY_6": 7, "KEY_7": 8, "KEY_8": 9, "KEY_9": 10,
+        "KEY_A": 30, "KEY_B": 48, "KEY_C": 46, "KEY_D": 32, "KEY_E": 18, "KEY_F": 33,
+        "KEY_V": 47, "KEY_Z": 44, "KEY_Y": 21, "KEY_S": 31, "KEY_SPACE": 57,
+        "KEY_EQUAL": 13, "KEY_MINUS": 12,
+        "BTN_0": 256, "BTN_1": 257, "BTN_2": 258, "BTN_3": 259,
+        "BTN_4": 260, "BTN_5": 261, "BTN_6": 262, "BTN_7": 263,
+    }
+    for k, v in _codes.items():
+        setattr(ecodes_mod, k, v)
+    evdev_mod.ecodes = ecodes_mod
+    evdev_mod.InputDevice = MagicMock()
+    evdev_mod.UInput = MagicMock()
+    evdev_mod.list_devices = MagicMock(return_value=[])
+    sys.modules["evdev"] = evdev_mod
+    sys.modules["evdev.ecodes"] = ecodes_mod
+
+
 def load_module_from_path(name, path):
+    _ensure_evdev_stub()
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

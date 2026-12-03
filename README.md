@@ -67,6 +67,8 @@
   * Driver nativo do kernel `wacom.ko` com permissões udev e pareamento Bluetooth confiável.
   * Mapeamento de proporção ultrawide (DP-1), Modo Canhoto 180° configurado nativamente no compositor COSMIC.
   * Daemon de ExpressKeys e Touch Ring em Python/uinput com zoom in/out e atalhos configurados.
+* **Comutação Inteligente de Áudio (QCY H3S Bluetooth & Logitech G733 HID++ 2.0):**
+  * Daemon de usuário (`bt-audio-switcher.service` — [scripts/daemons/bt-audio-switcher.py](scripts/daemons/bt-audio-switcher.py)) que monitora o QCY H3S via BlueZ D-Bus e o estado real de energia do headset sem fio Logitech G733 via HID++ 2.0 (`0x1F20` ADC Measurement), alternando automaticamente a saída PipeWire e migrando os streams ativos para o headset ligado ou de volta às caixas de som ([Docs/guias/comutacao_inteligente_audio_bt_g733.md](Docs/guias/comutacao_inteligente_audio_bt_g733.md)).
 
 ### 3. Suíte ArtCraft & Produtividade Office
 * **ArtCraft Suite como Padrão do Sistema Operacional:**
@@ -156,7 +158,7 @@
 │   ├── 07_powershell7.sh               # Microsoft PowerShell 7 (pwsh) oficial e Oh My Posh
 │   ├── 08_antigravity_ide.sh           # Google Antigravity IDE (AppArmor, Wayland flags e atalhos)
 │   ├── 09_onlyoffice_padrao.sh         # ArtCraft Suite (WordCraft, GridCraft, DeckCraft) como padrão
-│   ├── 10_cosmic_applets_custom.sh     # Applets COSMIC (Now Playing, Minimon, Clima)
+│   ├── 10_cosmic_applets_custom.sh     # Applets COSMIC (Now Playing, Sysmon, Status Hub, Clima, YapCap, Drives)
 │   ├── 11_mouse_gaming.sh              # Logitech G502 X (1000Hz, perfil flat, macros onboard)
 │   ├── 12_wacom_tablet.sh              # Driver kernel wacom.ko, Modo Canhoto e daemon de ExpressKeys
 │   ├── 13_kando_restore.sh             # Restauração e conversão de menus Kando v3 (modo sob cursor)
@@ -177,7 +179,7 @@
 │   ├── 28_limpeza_otimizacao.sh        # Limpeza, Docker socket on-demand, latência PipeWire e backups
 │   └── daemons/                        # Daemons e Utilitários em Python (Background Services)
 │       ├── alt-numpad-daemon.py        # Daemon de Alt Codes do Windows sob Wayland (evdev/uinput)
-│       ├── bt-audio-switcher.py        # Comutação automática para fone Bluetooth (QCY H3S) e caixas de som
+│       ├── bt-audio-switcher.py        # Comutação automática de áudio (QCY H3S Bluetooth, Logitech G733 HID++ 2.0 e caixas de som)
 │       ├── espanso-indicator.py        # Tray Indicator nativo StatusNotifierItem para Espanso
 │       ├── form_runner.py              # Formulários gráficos GTK3 com injeção de foco para Espanso
 │       ├── onedrive-indicator.py       # Indicador de bandeja com menu oficial para o OneDrive corporativo
@@ -193,22 +195,24 @@
 │   ├── android-backup/
 │   │   ├── backup_android.sh           # Backup automatizado de celular Android via ADB
 │   │   └── restore_android.sh          # Restauração assistida no celular formatado via ADB
-│   └── docker-update/
-│       └── update_containers.sh        # Atualização automatizada de containers Docker (Compose & Standalone)
-│   └── remote-devices/                 # Controle remoto & manutenção de dispositivos na rede
-│       ├── android_remote.sh           # ADB Wi-Fi/Tailscale, trim-caches e scrcpy
-│       ├── ha_alexa_remote.sh          # Integração Home Assistant / Alexa TTS
-│       ├── network_scan.sh             # Descoberta LAN (ARP), mDNS e Tailscale
-│       ├── samsung_tv_remote.py        # Controle Tizen LAN (:8001) e Wake-on-LAN
-│       ├── tv_diagnostics.py           # Diagnóstico, apps, SDB/ADB e sideload (Samsung Tizen + SEMP Google TV)
-│       └── win_remote.sh               # Windows 11 via OpenSSH, RDP e Wake-on-LAN
-│   └── update-antigravity/
-│       └── update_antigravity.sh       # Atualização do Google Antigravity IDE com patch de cedilha/Wayland
-│   └── winapps/                        # Scripts de debloat e otimização para VM Windows (WinApps)
+│   ├── docker-update/
+│   │   └── update_containers.sh        # Atualização automatizada de containers Docker (Compose & Standalone)
+│   ├── remote-devices/                 # Controle remoto & manutenção de dispositivos na rede
+│   │   ├── android_remote.sh           # ADB Wi-Fi/Tailscale, trim-caches e scrcpy
+│   │   ├── ha_alexa_remote.sh          # Integração Home Assistant / Alexa TTS
+│   │   ├── network_scan.sh             # Descoberta LAN (ARP), mDNS e Tailscale
+│   │   ├── samsung_tv_remote.py        # Controle Tizen LAN (:8001) e Wake-on-LAN
+│   │   ├── tv_diagnostics.py           # Diagnóstico, apps, SDB/ADB e sideload (Samsung Tizen + SEMP Google TV)
+│   │   └── win_remote.sh               # Windows 11 via OpenSSH, RDP e Wake-on-LAN
+│   ├── update-antigravity/
+│   │   └── update_antigravity.sh       # Atualização do Google Antigravity IDE com patch de cedilha/Wayland
+│   └── winapps/                        # Scripts de debloat, AutoLogon e sync OneDrive para VM Windows (WinApps)
 │       ├── onedrive.svg                # Ícone oficial em vetor do Microsoft OneDrive
 │       ├── otimizar_winapps_vm.cmd     # Launcher com elevação automática de Administrador
 │       ├── otimizar_winapps_vm.ps1     # Script de remoção de telemetria, bloatware e serviços
-│       └── setup_autologon.bat         # Configuração de AutoLogon e bypass de tela de bloqueio
+│       ├── setup_autologon.bat         # Configuração de AutoLogon e bypass de tela de bloqueio
+│       ├── sync_onedrive.ps1           # Sincronização silenciosa do OneDrive corporativo na VM
+│       └── sync_onedrive.vbs           # Wrapper silencioso sem janela de console para sync_onedrive.ps1
 ├── workstation-hub/                    # Interface GUI nativa COSMIC (Rust + libcosmic) desacoplada dos scripts CLI
 │   ├── Cargo.toml                      # Manifesto Cargo (libcosmic, portable-pty, tokio)
 │   ├── justfile                        # Receitas: build-release, test, install, uninstall
@@ -218,6 +222,7 @@
 ├── Logs/                               # Logs de Execução e Checkpoints do Setup
 │   └── .setup_progress.log             # Histórico de módulos concluídos
 └── Docs/                               # Relatórios Técnicos e Manuais Especializados
+    ├── README.md                       # Índice central unificado da documentação
     ├── guias/                          # Manuais Práticos e Guias de Configuração
     │   ├── compilar_e_instalar_workstation_hub.md
     │   ├── workstation_homelab_hub_gui.md
@@ -225,11 +230,16 @@
     │   ├── como-atualizar-containers-docker.md
     │   ├── como-atualizar-antigravity.md
     │   ├── como-parear-sunshine-moonlight-samsung-tv.md
+    │   ├── comutacao_inteligente_audio_bt_g733.md
+    │   ├── controle_remoto_dispositivos_rede.md
+    │   ├── diagnostico_gerenciamento_smart_tvs.md
     │   ├── gravacao_de_tela_cosmic_kooha.md
+    │   ├── guia_testes_automatizados.md
     │   ├── indicadores_bandeja_rclone_cosmic.md
     │   ├── nautilus_gerenciador_arquivos_padrao.md
     │   ├── onedrive_winapps_mpms_guia.md
     │   ├── otimizacao_debloat_winapps_vm.md
+    │   ├── sincronizacao_backups_homelab.md
     │   ├── smartcard_safenet_etoken_remmina.md
     │   └── tema_escuro_botoes_vlc.md
     ├── issues/                         # Diagnósticos e Soluções de Bugs (Wayland/Hardware/Upstream)
@@ -241,7 +251,8 @@
     │   ├── issue_cursor_blurry_gtk4_wayland.md
     │   ├── issue_edf_espanso_kando_cosmic.md
     │   ├── issue_espanso_wayland_tray_cosmic.md
-    │   └── issue_opentabletdriver_wacom_bluetooth.md
+    │   ├── issue_opentabletdriver_wacom_bluetooth.md
+    │   └── issue_windows11_home_rdp_bloqueado.md
     ├── planejamento/                   # Roadmaps e Melhorias Futuras
     │   └── melhorias_futuras_workstation.md
     └── relatorios/                     # Históricos de Sessão, Auditorias e Contexto

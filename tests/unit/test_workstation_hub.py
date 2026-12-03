@@ -142,8 +142,12 @@ class TestWorkstationHub(unittest.TestCase):
             capture_output=True,
             text=True,
         )
-        if res.returncode != 0 and "no matching package" in res.stderr:
-            self.skipTest("Cache offline de crates ausente no sandbox.")
+        if res.returncode != 0 and (
+            "no matching package" in res.stderr
+            or "you are in the offline mode (--offline)" in res.stderr
+            or "failed to get" in res.stderr
+        ):
+            self.skipTest("Cache offline de crates/git ausente no sandbox.")
         self.assertEqual(
             res.returncode,
             0,

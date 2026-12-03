@@ -12,13 +12,14 @@
 
 ---
 
-## 🧭 2. Mapa das 7 Abas da Interface
+## 🧭 2. Mapa das Abas da Interface
 
 | Aba | Escopo | Funcionalidades Principais |
 | :--- | :--- | :--- |
-| **🏠 Visão Geral** | Telemetria e atalhos | Progresso (`X/28` módulos), status SSH do Homelab, ADB Android, Docker/WinApps, versão Antigravity e ações rápidas. |
+| **🏠 Visão Geral** | Telemetria e atalhos | Progresso (`X/28` módulos), telemetria em alta frequência com gráficos (pausada automaticamente quando a janela perde foco), status SSH do Homelab, ADB Android, Docker/WinApps, versão Antigravity e ações rápidas. |
 | **🚀 Pós-Formatação** | `scripts/01..28` | Busca, filtros (*Todos/Pendentes/Concluídos*), presets por categoria, `--force`, limpeza de checkpoints e execução em lote com **elevação única `pkexec`**. |
-| **🧰 Utilitários** | `util/` + IDEs | Backup/Restore Android (ADB), atualização Docker local (`--dry-run` e deploy), atualização Antigravity IDE, `--repair-ides` e atalho WinApps. |
+| **🧰 Utilitários** | `util/` + IDEs | Backup/Restore Android (ADB), analisador e atualização Docker local (`--dry-run` e standalone), atualização Antigravity IDE, `--repair-ides`, instalação RustDesk e atalho/sync silencioso OneDrive WinApps. |
+| **🎛️ Painel & Tray** | COSMIC Panel, Dock & Status Hub | Prévia interativa com clique-e-arraste para reordenar applets do Painel e da **Dock COSMIC**, gerenciamento de itens fixados (`pin`) e ordem do **COSMIC Status Hub** com resolução automática de ícones `.desktop`. |
 | **🖥️ Homelab (umbrelOS)** | `umbrelos-scripts` | Status SSH em tempo real (LAN ou Tailscale), seletor Web (DNS `*.pk.local` ou IP), 22 WebUIs, atalho SSH no `cosmic-term`, utilitários remotos, rollback e módulos `setup/01..07`. |
 | **🌐 Dispositivos (Rede)** | `util/remote-devices/` | Controle remoto de Windows 11 (SSH/RDP/WoL/limpeza), Android (ADB Wi-Fi/trim-caches/scrcpy), Smart TV & Projetor Samsung (Tizen/WoL), Smart TV SEMP (Google TV), scanner de rede e Alexa via Home Assistant. |
 | **📺 TVs & Diagnóstico** | `util/remote-devices/tv_diagnostics.py` | Painel dedicado para as 3 TVs (Smart TV Samsung, Projetor The Freestyle e Smart TV SEMP Google TV) com score de saúde (*Donut Gauges*), gráficos de apps mais usados e maiores em disco, barra segmentada de distribuição, alertas inteligentes (duplicados, 0 usos, Host PC IP), gerenciador de apps (abrir/encerrar/desinstalar Dev Mode), sideload `.wgt`/`.apk` e checklist de manutenção. |
