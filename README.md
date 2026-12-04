@@ -311,7 +311,7 @@ cd workstation-hub
 just test      # Testes unitários Rust
 just install   # Compila release e registra no menu principal do Pop!_OS
 ```
-Veja o guia completo em [Docs/guias/compilar_e_instalar_workstation_hub.md](Docs/guias/compilar_e_instalar_workstation_hub.md).
+Veja o guia completo em [Docs/guias/compilar_e_instalar_workstation_hub.md](Docs/guias/compilar_e_instalar_workstation_hub.md) e a documentação da aba de daemons em [Docs/DAEMONS_HUB.md](Docs/DAEMONS_HUB.md).
 
 ---
 

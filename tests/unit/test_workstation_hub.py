@@ -169,6 +169,26 @@ class TestWorkstationHub(unittest.TestCase):
             self.assertTrue(os.path.isfile(fpath), f"Script remoto ausente: {fpath}")
             self.assertTrue(os.access(fpath, os.X_OK), f"Script remoto sem +x: {fpath}")
 
+    def test_06_daemons_tab_and_catalog_cover_workstation_daemons(self):
+        """A aba Daemons e o catálogo Rust devem cobrir os daemons e o patch de cedilha."""
+        daemon_svc = os.path.join(ROOT_DIR, "workstation-hub", "src", "services", "daemon_service.rs")
+        daemon_view = os.path.join(ROOT_DIR, "workstation-hub", "src", "views", "daemons.rs")
+        self.assertTrue(os.path.isfile(daemon_svc), "daemon_service.rs ausente")
+        self.assertTrue(os.path.isfile(daemon_view), "views/daemons.rs ausente")
+
+        with open(daemon_svc, "r", encoding="utf-8") as f:
+            svc_content = f.read()
+        for expected_id in [
+            "alt-numpad",
+            "wacom-expresskeys",
+            "espanso-indicator",
+            "bt-audio-switcher",
+            "onedrive-indicator",
+            "rclone-cloud-indicator",
+            "patch-cedilla-electron",
+        ]:
+            self.assertIn(expected_id, svc_content, f"Daemon ausente no catálogo: {expected_id}")
+
 
 if __name__ == "__main__":
     unittest.main()

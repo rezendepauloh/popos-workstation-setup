@@ -382,6 +382,8 @@ pub struct TelemetryHistory {
     pub vpn_ts_tx_kib_s: VecDeque<f32>,
     pub host_latencies: HashMap<String, VecDeque<f32>>,
     pub homelab_cpu_pct: VecDeque<f32>,
+    pub daemons_active_pct: VecDeque<f32>,
+    pub daemons_mem_mb: VecDeque<f32>,
     pub homelab_ram_pct: VecDeque<f32>,
     pub homelab_service_latencies: HashMap<String, VecDeque<f32>>,
 }
@@ -409,6 +411,8 @@ impl TelemetryHistory {
             vpn_ts_tx_kib_s: VecDeque::with_capacity(max_points),
             host_latencies: HashMap::new(),
             homelab_cpu_pct: VecDeque::with_capacity(30),
+            daemons_active_pct: VecDeque::with_capacity(max_points),
+            daemons_mem_mb: VecDeque::with_capacity(max_points),
             homelab_ram_pct: VecDeque::with_capacity(30),
             homelab_service_latencies: HashMap::new(),
         }
@@ -581,6 +585,38 @@ pub struct WinAppsInfo {
     pub sync_scripts_ready: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DaemonKind {
+    #[default]
+    UserService,
+    SystemService,
+    BinaryPatch,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DaemonInfo {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub unit_or_script: String,
+    pub kind: DaemonKind,
+    pub active: bool,
+    pub enabled: bool,
+    pub sub_state: String,
+    pub pid: Option<u32>,
+    pub memory_mb: Option<f32>,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DaemonsSnapshot {
+    pub daemons: Vec<DaemonInfo>,
+    pub active_count: usize,
+    pub total_services: usize,
+    pub total_memory_mb: f32,
+    pub last_updated: String,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SystemSnapshot {
     pub completed_flags: HashSet<String>,
@@ -590,6 +626,7 @@ pub struct SystemSnapshot {
     pub hardware_info: SystemHardwareInfo,
     pub network_info: NetworkMonitorInfo,
     pub panel_tray_info: PanelAndTrayInfo,
+    pub daemons: DaemonsSnapshot,
     pub winapps_running: bool,
     pub winapps_info: WinAppsInfo,
     pub antigravity_version: String,

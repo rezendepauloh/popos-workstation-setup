@@ -52,6 +52,7 @@ pub enum Page {
     Setup,
     Utils,
     System,
+    Daemons,
     PanelTray,
     Docker,
     WinApps,
@@ -157,6 +158,17 @@ impl menu::action::MenuAction for MenuAction {
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    RefreshDaemons,
+    DaemonsRefreshed(crate::models::status::DaemonsSnapshot),
+    RestartDaemon(String),
+    StartDaemon(String),
+    StopDaemon(String),
+    ReapplyCedillaPatch,
+    ViewDaemonLogs(String),
+    DaemonLogsLoaded(String, String),
+    DaemonActionCompleted(Result<String, String>),
+    RestartEspanso,
+    OpenWorkflowPath(String),
     RefreshSnapshot,
     SnapshotLoaded(SystemSnapshot),
     ToggleContextPage(ContextPage),
@@ -309,6 +321,9 @@ pub enum Message {
 }
 
 pub struct AppModel {
+    pub selected_daemon_logs_id: Option<String>,
+    pub daemon_logs_text: Option<String>,
+    pub daemon_feedback: Option<(bool, String)>,
     core: cosmic::Core,
     context_page: ContextPage,
     about: About,
@@ -440,6 +455,10 @@ impl cosmic::Application for AppModel {
             .data::<Page>(Page::System)
             .icon(icon::from_name("computer-symbolic"));
         nav.insert()
+            .text("Daemons")
+            .data::<Page>(Page::Daemons)
+            .icon(icon::from_name("application-x-executable-symbolic"));
+        nav.insert()
             .text("Painel & Tray")
             .data::<Page>(Page::PanelTray)
             .icon(icon::from_name("view-grid-symbolic"));
@@ -502,6 +521,9 @@ impl cosmic::Application for AppModel {
         let _ = RUNNER_RX_SLOT.set(tokio::sync::Mutex::new(Some(runner_rx)));
 
         let mut app = Self {
+            selected_daemon_logs_id: None,
+            daemon_logs_text: None,
+            daemon_feedback: None,
             core,
             context_page: ContextPage::default(),
             about,
@@ -699,6 +721,10 @@ impl cosmic::Application for AppModel {
             let tv_task = self.spawn_tv_diag_task();
             return Task::batch([title_task, probe_task, tv_task]);
         }
+        if active_page == Page::Daemons {
+            let daemons_task = self.update(Message::RefreshDaemons);
+            return Task::batch([title_task, probe_task, daemons_task]);
+        }
         Task::batch([title_task, probe_task])
     }
 
@@ -846,6 +872,143 @@ impl cosmic::Application for AppModel {
 
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
         match message {
+            Message::RefreshDaemons => {
+                let root = self.paths.popos_repo.clone();
+                return cosmic::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::daemon_service::collect_daemons_snapshot(&root)
+                        })
+                        .await
+                        .unwrap_or_default()
+                    },
+                    |snap| cosmic::Action::App(Message::DaemonsRefreshed(snap)),
+                );
+            }
+            Message::DaemonsRefreshed(snap) => {
+                let pct = if snap.total_services > 0 {
+                    (snap.active_count as f32 / snap.total_services as f32) * 100.0
+                } else {
+                    0.0
+                };
+                if self.telemetry.daemons_active_pct.len() >= 60 {
+                    self.telemetry.daemons_active_pct.pop_front();
+                }
+                self.telemetry.daemons_active_pct.push_back(pct);
+                if self.telemetry.daemons_mem_mb.len() >= 60 {
+                    self.telemetry.daemons_mem_mb.pop_front();
+                }
+                self.telemetry.daemons_mem_mb.push_back(snap.total_memory_mb);
+                self.snapshot.daemons = snap;
+            }
+            Message::RestartDaemon(id) => {
+                let root = self.paths.popos_repo.clone();
+                return cosmic::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::daemon_service::control_daemon(&id, "restart", &root)
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(format!("Join error: {e}")))
+                    },
+                    |res| cosmic::Action::App(Message::DaemonActionCompleted(res)),
+                );
+            }
+            Message::StartDaemon(id) => {
+                let root = self.paths.popos_repo.clone();
+                return cosmic::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::daemon_service::control_daemon(&id, "start", &root)
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(format!("Join error: {e}")))
+                    },
+                    |res| cosmic::Action::App(Message::DaemonActionCompleted(res)),
+                );
+            }
+            Message::StopDaemon(id) => {
+                let root = self.paths.popos_repo.clone();
+                return cosmic::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::daemon_service::control_daemon(&id, "stop", &root)
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(format!("Join error: {e}")))
+                    },
+                    |res| cosmic::Action::App(Message::DaemonActionCompleted(res)),
+                );
+            }
+            Message::ReapplyCedillaPatch => {
+                let root = self.paths.popos_repo.clone();
+                return cosmic::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::daemon_service::reapply_cedilla_patch(&root)
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(format!("Join error: {e}")))
+                    },
+                    |res| cosmic::Action::App(Message::DaemonActionCompleted(res)),
+                );
+            }
+            Message::ViewDaemonLogs(id) => {
+                let id_clone = id.clone();
+                return cosmic::Task::perform(
+                    async move {
+                        let logs = tokio::task::spawn_blocking(move || {
+                            crate::services::daemon_service::fetch_daemon_logs(&id_clone, 15)
+                                .unwrap_or_else(|e| e)
+                        })
+                        .await
+                        .unwrap_or_else(|e| format!("Erro: {e}"));
+                        (id, logs)
+                    },
+                    |(id, logs)| cosmic::Action::App(Message::DaemonLogsLoaded(id, logs)),
+                );
+            }
+            Message::DaemonLogsLoaded(id, logs) => {
+                self.selected_daemon_logs_id = Some(id);
+                self.daemon_logs_text = Some(logs);
+            }
+            Message::DaemonActionCompleted(res) => {
+                self.daemon_feedback = Some(match res {
+                    Ok(msg) => (true, msg),
+                    Err(err) => (false, err),
+                });
+                return self.update(Message::RefreshDaemons);
+            }
+            Message::RestartEspanso => {
+                return cosmic::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            let out = std::process::Command::new("espanso")
+                                .arg("restart")
+                                .output()
+                                .map_err(|e| format!("Falha ao executar espanso: {e}"))?;
+                            if out.status.success() {
+                                Ok("Espanso reiniciado.".to_string())
+                            } else {
+                                Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+                            }
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(format!("Join error: {e}")))
+                    },
+                    |res| cosmic::Action::App(Message::DaemonActionCompleted(res)),
+                );
+            }
+            Message::OpenWorkflowPath(target) => {
+                if let Some(cfg) = dirs::config_dir() {
+                    let path = match target.as_str() {
+                        "espanso" => cfg.join("espanso"),
+                        "kando" => cfg.join("kando").join("menus.json"),
+                        _ => cfg,
+                    };
+                    let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+                }
+            }
             Message::RefreshSnapshot => {
                 self.is_probing = true;
                 return self.spawn_probe_task();
@@ -2683,6 +2846,7 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
             Page::Setup => views::setup::view(self),
             Page::Utils => views::utils::view(self),
             Page::System => views::system::view(self),
+            Page::Daemons => views::daemons::view(self),
             Page::PanelTray => views::panel_tray::view(self),
             Page::Docker => views::docker::view(self),
             Page::WinApps => views::winapps::view(self),

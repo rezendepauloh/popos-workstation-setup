@@ -385,6 +385,7 @@ pub async fn collect_snapshot(paths: &HubPaths) -> SystemSnapshot {
         hardware_info,
         network_info,
         panel_tray_info,
+        daemons: Default::default(),
         winapps_running: docker_res.1 || winapps_info.container_running,
         winapps_info,
         antigravity_version,

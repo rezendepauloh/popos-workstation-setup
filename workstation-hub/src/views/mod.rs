@@ -1,4 +1,5 @@
 pub mod charts;
+pub mod daemons;
 pub mod dashboard;
 pub mod docker;
 pub mod docs;
