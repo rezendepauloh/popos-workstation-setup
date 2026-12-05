@@ -46,6 +46,7 @@ tests/
 │   ├── test_bt_audio_switcher.py                  # Comutação QCY H3S (BlueZ) + Logitech G733 (HID++ 2.0)
 │   ├── test_security_audit.py                     # Verificações de segurança estática (sem segredos/hardcodes)
 │   ├── test_tv_diagnostics.py                     # Diagnóstico de Smart TVs (Samsung Tizen & SEMP Google TV)
+│   ├── test_versioning.py                         # Padronização SemVer (VERSION), manifestos e working tree
 │   └── test_workstation_hub.py                    # Integridade estrutural e contratos do workstation-hub
 └── integration/                                   # Testes de contrato entre orquestrador, módulos e configs
     ├── test_orchestrator_and_modules.py           # Sincronia entre setup_popos.sh (MODULES) e scripts/XX_*.sh

@@ -16,20 +16,27 @@ metainfo-dst := prefix / 'share' / 'metainfo' / (appid + '.metainfo.xml')
 
 default: build-release
 
+# Sincroniza a versão de ../VERSION para Cargo.toml
+sync-version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ver="$(tr -d '[:space:]' < ../VERSION)"
+    sed -i -E "s/^version = \"[^\"]+\"/version = \"${ver}\"/" Cargo.toml
+
 # Verifica sintaxe e lints sem compilar binário final
-check:
+check: sync-version
     cargo check --all-targets
 
 # Executa testes unitários e de integração Rust
-test:
+test: sync-version
     cargo test --lib --tests
 
 # Compila em modo debug (rápido para desenvolvimento)
-build-debug *args:
+build-debug *args: sync-version
     cargo build {{args}}
 
 # Compila em modo release otimizado
-build-release *args:
+build-release *args: sync-version
     cargo build --release {{args}}
 
 # Executa diretamente a partir do código-fonte
