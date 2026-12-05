@@ -513,7 +513,7 @@ cat << EOF > "$DESKTOP_DIR/winapps-windows.desktop"
 [Desktop Entry]
 Name=Windows 11 (WinApps VM)
 Comment=Acessar o Windows 11 virtualizado via Remmina ou console web
-Exec=remmina -c $REAL_HOME/.local/share/remmina/winapps_windows11.remmina
+Exec=flatpak run org.remmina.Remmina -c $REAL_HOME/.var/app/org.remmina.Remmina/data/remmina/winapps_windows11.remmina
 Icon=windows-11
 Terminal=false
 Type=Application
@@ -524,11 +524,11 @@ Actions=RemminaVNC;RemminaRDP;WebConsole;RestartVM;StopVM;FixSMB;FixAutoLogon;
 
 [Desktop Action RemminaVNC]
 Name=Abrir no Remmina (Console Direto VNC)
-Exec=remmina -c $REAL_HOME/.local/share/remmina/winapps_windows11.remmina
+Exec=flatpak run org.remmina.Remmina -c $REAL_HOME/.var/app/org.remmina.Remmina/data/remmina/winapps_windows11.remmina
 
 [Desktop Action RemminaRDP]
 Name=Abrir no Remmina (Sessão RDP)
-Exec=remmina -c $REAL_HOME/.local/share/remmina/winapps_windows11_rdp.remmina
+Exec=flatpak run org.remmina.Remmina -c $REAL_HOME/.var/app/org.remmina.Remmina/data/remmina/winapps_windows11_rdp.remmina
 
 [Desktop Action WebConsole]
 Name=Abrir Console Web (:8006)
@@ -584,7 +584,7 @@ Exec=xdg-open https://www.office.com/launch/onedrive?auth=2
 
 [Desktop Action WindowsRemmina]
 Name=Abrir Windows 11 no Remmina
-Exec=remmina -c $REAL_HOME/.local/share/remmina/winapps_windows11.remmina
+Exec=flatpak run org.remmina.Remmina -c $REAL_HOME/.var/app/org.remmina.Remmina/data/remmina/winapps_windows11.remmina
 EOF
 
 ln -sfn "$DESKTOP_DIR/onedrive-x86.desktop" "$DESKTOP_DIR/microsoft-onedrive.desktop"
@@ -618,7 +618,7 @@ fi
 # 10. Provisionar Perfis de Conexão do Remmina (Console VNC e RDP)
 # ------------------------------------------------------------------------------
 log_msg "INFO" "Provisionando perfis de conexão direta no Remmina (WinApps VM)..."
-REMMINA_DIR="$REAL_HOME/.local/share/remmina"
+REMMINA_DIR="$REAL_HOME/.var/app/org.remmina.Remmina/data/remmina"
 mkdir -p "$REMMINA_DIR"
 
 cat << EOF > "$REMMINA_DIR/winapps_windows11.remmina"

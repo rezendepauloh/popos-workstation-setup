@@ -19,21 +19,21 @@ log_msg "HEADER" "21. CONFIGURAÇÃO DE INICIALIZAÇÃO AUTOMÁTICA (AUTOSTART)"
 AUTOSTART_DIR="$REAL_HOME/.config/autostart"
 mkdir -p "$AUTOSTART_DIR"
 
-# 1. CopyQ (Nativo)
-cat << 'EOF' > "$AUTOSTART_DIR/copyq.desktop"
+# 1. CopyQ (Flatpak)
+cat << 'EOF' > "$AUTOSTART_DIR/com.github.hluk.copyq.desktop"
 [Desktop Entry]
 Type=Application
 Name=CopyQ
 GenericName=Clipboard Manager
 Comment=Gerenciador de Área de Transferência
-Exec=/usr/bin/copyq
-Icon=copyq
+Exec=flatpak run com.github.hluk.copyq
+Icon=com.github.hluk.copyq
 Terminal=false
 Categories=Utility;
 X-GNOME-Autostart-enabled=true
 X-GNOME-Autostart-Delay=2
 EOF
-rm -f "$AUTOSTART_DIR/com.github.hluk.copyq.desktop" 2>/dev/null || true
+rm -f "$AUTOSTART_DIR/copyq.desktop" 2>/dev/null || true
 
 # 2. Kando
 cat << 'EOF' > "$AUTOSTART_DIR/menu.kando.Kando.desktop"

@@ -46,7 +46,7 @@ SMB_HOST = '172.20.0.2'
 SMB_PORT = 445
 SYNC_TIMEOUT_SECONDS = 150
 ONEDRIVE_WEB_URL = 'https://www.office.com/launch/onedrive?auth=2'
-REMMINA_PROFILE = os.path.expanduser('~/.local/share/remmina/winapps_windows11.remmina')
+REMMINA_PROFILE = os.path.expanduser('~/.var/app/org.remmina.Remmina/data/remmina/winapps_windows11.remmina')
 
 
 def get_icon_name():
@@ -466,7 +466,7 @@ class OneDriveIndicator:
     def on_open_winapps(self, _widget):
         try:
             if os.path.exists(REMMINA_PROFILE):
-                subprocess.Popen(['remmina', '-c', REMMINA_PROFILE])
+                subprocess.Popen(['flatpak', 'run', 'org.remmina.Remmina', '-c', REMMINA_PROFILE])
             else:
                 subprocess.Popen(['xdg-open', 'http://127.0.0.1:8006'])
         except Exception as e:

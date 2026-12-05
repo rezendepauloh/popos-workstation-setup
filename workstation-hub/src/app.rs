@@ -1960,13 +1960,13 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                     }
                     "open_remmina_vnc" | "open_remmina_rdp" => {
                         let profile = if action == "open_remmina_vnc" {
-                            home.join(".local/share/remmina/winapps_windows11.remmina")
+                            home.join(".var/app/org.remmina.Remmina/data/remmina/winapps_windows11.remmina")
                         } else {
-                            home.join(".local/share/remmina/winapps_windows11_rdp.remmina")
+                            home.join(".var/app/org.remmina.Remmina/data/remmina/winapps_windows11_rdp.remmina")
                         };
                         if profile.is_file() {
-                            if let Err(e) = std::process::Command::new("remmina")
-                                .arg("-c")
+                            if let Err(e) = std::process::Command::new("flatpak")
+                                .args(["run", "org.remmina.Remmina", "-c"])
                                 .arg(&profile)
                                 .spawn()
                             {

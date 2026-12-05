@@ -80,12 +80,12 @@ try:
         'explorer': 'cosmic-files',
         'Terminal': 'cosmic-term',
         'pwsh': 'cosmic-term',
-        'CopyQ': 'copyq toggle',
+        'CopyQ': 'flatpak run com.github.hluk.copyq toggle',
         'WhatsApp': 'flatpak run com.rtosta.zapzap',
         'web.whatsapp': 'flatpak run com.rtosta.zapzap',
         'Kooha': 'flatpak run io.github.seadve.Kooha',
-        'Outlook': 'thunderbird',
-        'Thunderbird': 'thunderbird',
+        'Outlook': 'flatpak run org.mozilla.Thunderbird',
+        'Thunderbird': 'flatpak run org.mozilla.Thunderbird',
     }
 
     icon_fixes = {

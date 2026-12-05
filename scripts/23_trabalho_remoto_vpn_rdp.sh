@@ -32,13 +32,13 @@ fi
 # ------------------------------------------------------------------------------
 # 2. Instalação do Cliente Remoto RDP (Remmina Oficial + Plugins RDP/Secret)
 # ------------------------------------------------------------------------------
-log_msg "INFO" "Instalando Remmina RDP e plugins nativos via APT..."
-sudo apt update
-sudo apt install -y remmina remmina-plugin-rdp remmina-plugin-secret freerdp2-x11
+log_msg "INFO" "Instalando Remmina RDP via Flatpak (org.remmina.Remmina)..."
+flatpak install --system -y flathub org.remmina.Remmina || flatpak install --user -y flathub org.remmina.Remmina
 
-mkdir -p "$REAL_HOME/.local/share/remmina"
-mkdir -p "$REAL_HOME/.config/remmina"
-chown -R "$REAL_USER:$REAL_USER" "$REAL_HOME/.local/share/remmina" "$REAL_HOME/.config/remmina"
+REMMINA_DATA_DIR="$REAL_HOME/.var/app/org.remmina.Remmina/data/remmina"
+REMMINA_CONFIG_DIR="$REAL_HOME/.var/app/org.remmina.Remmina/config/remmina"
+mkdir -p "$REMMINA_DATA_DIR" "$REMMINA_CONFIG_DIR"
+chown -R "$REAL_USER:$REAL_USER" "$REAL_HOME/.var/app/org.remmina.Remmina"
 
 # ------------------------------------------------------------------------------
 # 2.1. Suporte a Smartcard / Certificado Digital A3 (SafeNet eToken / PKCS#11)
@@ -366,15 +366,15 @@ RDP_PASSWORD="${RDP_PASSWORD:-${VPN_PASSWORD:-}}"
 
 if [ -n "$RDP_SERVER" ]; then
     log_msg "INFO" "Criando perfil de conexão RDP no Remmina para: $RDP_PROFILE_NAME..."
-    mkdir -p "$REAL_HOME/.local/share/remmina"
+    mkdir -p "$REMMINA_DATA_DIR" "$REMMINA_CONFIG_DIR"
 
-    REMMINA_PROFILE="$REAL_HOME/.local/share/remmina/${RDP_PROFILE_ID}.remmina"
+    REMMINA_PROFILE="$REMMINA_DATA_DIR/${RDP_PROFILE_ID}.remmina"
 
     # Calcula a senha ofuscada com a chave local do remmina.pref e grava no GNOME Keyring do usuário real
     ENCRYPTED_RDP_PASS="."
     if [ -n "$RDP_PASSWORD" ]; then
         REAL_UID=$(id -u "$REAL_USER")
-        ENCRYPTED_RDP_PASS=$(sudo -u "$REAL_USER" RDP_PASSWORD_ENV="$RDP_PASSWORD" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${REAL_UID}/bus" python3 - "$REAL_HOME/.config/remmina/remmina.pref" "$REMMINA_PROFILE" << 'PYEOF'
+        ENCRYPTED_RDP_PASS=$(sudo -u "$REAL_USER" RDP_PASSWORD_ENV="$RDP_PASSWORD" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${REAL_UID}/bus" python3 - "$REMMINA_CONFIG_DIR/remmina.pref" "$REMMINA_PROFILE" << 'PYEOF'
 import sys, os, base64, ctypes
 
 pref_file, profile_path = sys.argv[1], sys.argv[2]
@@ -468,7 +468,7 @@ EOF
 fi
 
 # Garante redirecionamento de Smartcard ativo em qualquer perfil RDP do MPMS já existente no Remmina
-for remmina_file in "$REAL_HOME/.local/share/remmina"/*.remmina; do
+for remmina_file in "$REMMINA_DATA_DIR"/*.remmina; do
     [ -f "$remmina_file" ] || continue
     if grep -q "^protocol=RDP" "$remmina_file" && grep -q "^group=MPMS" "$remmina_file"; then
         if grep -q "^sharesmartcard=" "$remmina_file"; then

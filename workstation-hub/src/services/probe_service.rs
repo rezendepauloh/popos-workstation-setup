@@ -1147,19 +1147,31 @@ async fn probe_single_homelab_service(host: &str, svc: HomelabWebService) -> Hom
     )
     .await;
 
-    let Ok(Ok(mut stream)) = conn else {
-        return HomelabServiceHealth {
-            name: svc.name.to_string(),
-            subdomain: svc.subdomain.to_string(),
-            port: svc.port,
-            state: ServiceHealthState::Offline,
-            http_status: None,
-            latency_ms: None,
-            detail: "Offline".to_string(),
+    let (mut stream, req_host) = if let Ok(Ok(s)) = conn {
+        (s, host.to_string())
+    } else {
+        // Fallback via Nginx Proxy Manager (porta 80 com Host: <subdomain>.pk.local)
+        let proxy_addr = format!("{host}:80");
+        let proxy_conn = tokio::time::timeout(
+            Duration::from_millis(900),
+            tokio::net::TcpStream::connect(&proxy_addr),
+        )
+        .await;
+        let Ok(Ok(s)) = proxy_conn else {
+            return HomelabServiceHealth {
+                name: svc.name.to_string(),
+                subdomain: svc.subdomain.to_string(),
+                port: svc.port,
+                state: ServiceHealthState::Offline,
+                http_status: None,
+                latency_ms: None,
+                detail: "Offline".to_string(),
+            };
         };
+        (s, format!("{}.pk.local", svc.subdomain))
     };
 
-    let req = format!("HEAD / HTTP/1.0\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+    let req = format!("HEAD / HTTP/1.0\r\nHost: {req_host}\r\nConnection: close\r\n\r\n");
     let mut http_status: Option<u16> = None;
     if tokio::time::timeout(Duration::from_millis(450), stream.write_all(req.as_bytes()))
         .await
