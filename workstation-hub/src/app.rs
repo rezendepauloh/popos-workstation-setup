@@ -764,7 +764,7 @@ impl cosmic::Application for AppModel {
                 )
                 .title("Licença MIT")
             }
-            ContextPage::Console => views::logs::console_drawer(self),
+            ContextPage::Console => return None,
         })
     }
 
@@ -1013,11 +1013,12 @@ impl cosmic::Application for AppModel {
                 self.is_probing = true;
                 return self.spawn_probe_task();
             }
-            Message::SnapshotLoaded(snap) => {
+            Message::SnapshotLoaded(mut snap) => {
                 self.telemetry
                     .push_network_latencies(&snap.network_info.hosts);
                 self.telemetry
                     .push_homelab_snapshot(&snap.homelab_telemetry, &snap.homelab_services);
+                snap.daemons = std::mem::take(&mut self.snapshot.daemons);
                 self.snapshot = snap;
                 self.is_probing = false;
             }
@@ -2904,11 +2905,27 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
             root_col = root_col.push(banner);
         }
 
-        root_col = root_col.push(
-            widget::container(page_content)
-                .width(Length::Fill)
-                .height(Length::Fill),
-        );
+        let main_area: Element<'_, Message> =
+            if self.core.window.show_context && self.context_page == ContextPage::Console {
+                widget::row::with_capacity(2)
+                    .spacing(space_m)
+                    .push(
+                        widget::container(page_content)
+                            .width(Length::Fill)
+                            .height(Length::Fill),
+                    )
+                    .push(views::logs::console_panel(self))
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .into()
+            } else {
+                widget::container(page_content)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .into()
+            };
+
+        root_col = root_col.push(main_area);
 
         root_col = root_col.push(self.status_footer());
 

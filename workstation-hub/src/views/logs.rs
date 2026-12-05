@@ -471,6 +471,113 @@ pub fn console_drawer(app: &AppModel) -> context_drawer::ContextDrawer<'_, Messa
         .footer(footer)
 }
 
+pub fn console_panel(app: &AppModel) -> Element<'_, Message> {
+    let space_s = cosmic::theme::spacing().space_s;
+
+    let (badge_text, badge_color, progress_val) = match &app.run_status {
+        RunStatus::Idle => (
+            "○ Ocioso (pronto)".to_string(),
+            Color::from_rgb(0.62, 0.65, 0.72),
+            0.0,
+        ),
+        RunStatus::Running { label } => (
+            format!("⏳ {label}"),
+            Color::from_rgb(0.95, 0.80, 0.35),
+            app.console_progress.clamp(0.08, 0.95),
+        ),
+        RunStatus::Succeeded { label, duration_ms } => (
+            format!("✔ {label} ({:.1}s)", *duration_ms as f64 / 1000.0),
+            Color::from_rgb(0.45, 0.88, 0.55),
+            1.0,
+        ),
+        RunStatus::Failed {
+            label,
+            exit_code,
+            duration_ms,
+        } => (
+            format!(
+                "✖ Falhou ({exit_code}): {label} ({:.1}s)",
+                *duration_ms as f64 / 1000.0
+            ),
+            Color::from_rgb(0.95, 0.42, 0.45),
+            1.0,
+        ),
+    };
+
+    let mut console_col = widget::column::with_capacity(app.log_lines.len().min(500) + 1).spacing(2);
+    let total = app.log_lines.len();
+    let start = total.saturating_sub(500);
+    for line in &app.log_lines[start..] {
+        console_col = console_col.push(render_log_line(line));
+    }
+
+    let top_row = widget::row::with_capacity(5)
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .push(widget::button::standard("Copiar").on_press(Message::CopyConsoleLogs))
+        .push(widget::button::standard("Limpar").on_press(Message::ClearConsoleLogs))
+        .push(widget::button::standard("Aba Logs").on_press(Message::NavigateTo(Page::Logs)))
+        .push(widget::Space::new().width(Length::Fill))
+        .push(
+            widget::button::standard("Fechar ✕")
+                .on_press(Message::ToggleContextPage(ContextPage::Console)),
+        );
+
+    let mut header_col = widget::column::with_capacity(3)
+        .spacing(6)
+        .push(widget::text::title4("Console em Tempo Real"));
+
+    let mut status_row = widget::row::with_capacity(2)
+        .spacing(space_s)
+        .align_y(Alignment::Center)
+        .push(
+            widget::text::caption(badge_text)
+                .class(cosmic::theme::Text::Color(badge_color))
+                .width(Length::Fill),
+        );
+    if app.process_handle.is_some() {
+        status_row = status_row.push(widget::button::destructive("Parar").on_press(Message::StopRunningProcess));
+    }
+    header_col = header_col
+        .push(status_row)
+        .push(cosmic::iced::widget::progress_bar(0.0..=1.0, progress_val).girth(Length::Fixed(6.0)));
+
+    let console_scroll = widget::scrollable(
+        widget::container(console_col).padding([0, 14, 14, 0]),
+    )
+    .height(Length::Fill)
+    .width(Length::Fill)
+    .direction(cosmic::iced::widget::scrollable::Direction::Both {
+        vertical: Default::default(),
+        horizontal: Default::default(),
+    });
+
+    let footer = widget::row::with_capacity(2)
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .push(
+            widget::text_input("Entrada PTY (S/n, OTP...)", &app.pty_input)
+                .on_input(Message::PtyInputChanged)
+                .on_submit(|_| Message::SendPtyInput)
+                .width(Length::Fill),
+        )
+        .push(widget::button::suggested("Enviar").on_press(Message::SendPtyInput));
+
+    let panel_col = widget::column::with_capacity(4)
+        .spacing(space_s)
+        .push(top_row)
+        .push(header_col)
+        .push(console_scroll)
+        .push(footer);
+
+    widget::container(panel_col)
+        .padding(14)
+        .width(Length::Fixed(430.0))
+        .height(Length::Fill)
+        .class(cosmic::theme::Container::Card)
+        .into()
+}
+
 fn colorize_log_preview_line(line: &str) -> LogLine {
     if line.contains('\x1b') {
         return crate::services::ansi_parser::parse_ansi_line(line);

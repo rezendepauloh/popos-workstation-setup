@@ -1084,7 +1084,7 @@ for f in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp1_inp
   fi
 done
 [ -n "$tval" ] && echo "TEMP|${tval}"
-for m in / /mnt/disk1 /mnt/disk2 /mnt/disk3 /mnt/data; do
+for m in / /home/umbrel/umbrel/external/disk1 /home/umbrel/umbrel/external/disk2 /home/umbrel/umbrel/external/disk3 /mnt/disk1 /mnt/disk2 /mnt/disk3 /mnt/data; do
   if [ -d "$m" ]; then
     df -h --output=target,used,size,avail,pcent "$m" 2>/dev/null | awk 'NR==2{printf "DISK|%s|%s|%s|%s|%s\n",$1,$2,$3,$4,$5}'
   fi
