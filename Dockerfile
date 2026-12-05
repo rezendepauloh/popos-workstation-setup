@@ -1,5 +1,8 @@
 FROM ubuntu:24.04
 
+ARG APP_VERSION=dev
+LABEL org.opencontainers.image.version="${APP_VERSION}"
+
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Instalação de ferramentas base necessárias para o teste
