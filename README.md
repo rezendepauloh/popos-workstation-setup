@@ -348,6 +348,7 @@ Este ecossistema de provisionamento é construído sobre projetos de código abe
 | **Remmina** | Cliente completo de Remote Desktop (RDP, VNC, SSH) para Linux | [FreeRDP/Remmina](https://github.com/FreeRDP/Remmina) |
 | **OpenRGB** | Controle e sincronização universal de iluminação RGB de hardware | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) |
 | **Flatseal** | Gerenciador gráfico de permissões para aplicativos Flatpak | [tchx84/Flatseal](https://github.com/tchx84/Flatseal) |
+| **Bitwarden** | Gerenciador de senhas multiplataforma open-source (Flatpak) | [bitwarden/clients](https://github.com/bitwarden/clients) |
 | **Tailscale** | Rede mesh VPN segura baseada no protocolo WireGuard | [tailscale/tailscale](https://github.com/tailscale/tailscale) |
 | **Powerlevel10k** | Tema de alta performance para Zsh com suporte visual e git instantâneo | [romkatv/powerlevel10k](https://github.com/romkatv/powerlevel10k) |
 | **COSMIC Status Hub** | Applet nativo de bandeja (`StatusNotifierItem`) com gaveta compacta, fixação (`pin`) e reordenação ao vivo | [marcelogomes90/cosmic-ext-applet-status-hub](https://github.com/marcelogomes90/cosmic-ext-applet-status-hub) |
