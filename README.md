@@ -322,7 +322,7 @@ Este ecossistema de provisionamento é construído sobre projetos de código abe
 | Software / Projeto | Descrição / Uso no Setup | Repositório / Link Oficial |
 | :--- | :--- | :--- |
 | **System76 COSMIC Desktop** | Ambiente de desktop de próxima geração em Rust (`cosmic-comp`, `cosmic-settings`, `cosmic-panel`, `cosmic-files`) | [pop-os/cosmic-epoch](https://github.com/pop-os/cosmic-epoch) |
-| **ArtCraft Suite** | Suíte moderna de produtividade documental (WordCraft, GridCraft, DeckCraft e Launcher) | [ArtCraft Suite](https://artcraft.ai) |
+| **ArtCraft Suite** | Suíte moderna de produtividade documental (WordCraft, GridCraft, DeckCraft e Launcher) | [ArtCraft Suite](https://getartcraft.com/) |
 | **Stirling-PDF** | Central robusta self-hosted para manipulação, conversão, OCR e assinatura de PDFs | [Stirling-Tools/Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF) |
 | **PDFsam (Basic & Visual)** | Divisão, mesclagem e rotação visual intuitiva de páginas em documentos PDF | [torakiki/pdfsam](https://github.com/torakiki/pdfsam) |
 | **Master PDF Editor** | Editor avançado para criação e modificação direta de conteúdo e anotações em PDFs | [Code Industry Master PDF](https://code-industry.net/masterpdfeditor/) |
@@ -350,6 +350,24 @@ Este ecossistema de provisionamento é construído sobre projetos de código abe
 | **Flatseal** | Gerenciador gráfico de permissões para aplicativos Flatpak | [tchx84/Flatseal](https://github.com/tchx84/Flatseal) |
 | **Bitwarden** | Gerenciador de senhas multiplataforma open-source (Flatpak) | [bitwarden/clients](https://github.com/bitwarden/clients) |
 | **Tailscale** | Rede mesh VPN segura baseada no protocolo WireGuard | [tailscale/tailscale](https://github.com/tailscale/tailscale) |
+| **RustDesk** | Acesso remoto open-source de baixa latência (alternativa ao TeamViewer/AnyDesk) | [rustdesk/rustdesk](https://github.com/rustdesk/rustdesk) |
+| **balenaEtcher** | Gravador gráfico de imagens ISO/IMG em pendrives e cartões SD | [balena-io/etcher](https://github.com/balena-io/etcher) |
+| **scrcpy** | Espelhamento e controle de dispositivos Android em alta definição via USB/Wi-Fi | [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy) |
+| **RcloneUI & Celeste** | Interfaces gráficas modernas para gerenciamento e sincronização de nuvens via Rclone | [RcloneUI](https://github.com/rclone/rclone-ui) & [Celeste](https://github.com/hwittenborn/celeste) |
+| **COSMIC Tweaks & Camera** | Ferramentas gráficas de ajustes avançados e câmera nativa para o COSMIC Desktop | [cosmic-utils](https://github.com/cosmic-utils) |
+| **Heroic Games Launcher** | Lançador open-source para Epic Games, GOG e Amazon Games com suporte a Proton | [Heroic-Games-Launcher/HeroicGamesLauncher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher) |
+| **AntiMicroX** | Mapeamento gráfico de gamepads e controles para teclado e mouse | [AntiMicroX/antimicrox](https://github.com/AntiMicroX/antimicrox) |
+| **GameMode & MangoHud** | Otimização automática de CPU/GPU em jogos e overlay de métricas em tempo real | [GameMode](https://github.com/FeralInteractive/gamemode) & [MangoHud](https://github.com/flightlessmango/MangoHud) |
+| **Nextcloud Desktop** | Cliente de sincronização de arquivos para nuvem privada Nextcloud | [nextcloud/desktop](https://github.com/nextcloud/desktop) |
+| **VLC Media Player** | Reprodutor multimídia universal com tema escuro customizado via QSS | [videolan/vlc](https://code.videolan.org/videolan/vlc) |
+| **GIMP** | Editor avançado de imagens e manipulação gráfica (com patch PhotoGIMP) | [GNOME/gimp](https://gitlab.gnome.org/GNOME/gimp) |
+| **qView & Loupe** | Visualizadores de imagens rápidos e minimalistas para desktop Linux | [qView](https://github.com/jurplel/qView) & [Loupe](https://gitlab.gnome.org/GNOME/loupe) |
+| **Mozilla Firefox** | Navegador web de código aberto focado em privacidade e padrões abertos | [mozilla/gecko-dev](https://github.com/mozilla/gecko-dev) |
+| **Telegram Desktop** | Cliente oficial de mensagens instantâneas (Flatpak) | [telegramdesktop/tdesktop](https://github.com/telegramdesktop/tdesktop) |
+| **PowerShell 7 & Oh My Posh** | Shell multiplataforma da Microsoft e motor de temas de prompt | [PowerShell](https://github.com/PowerShell/PowerShell) & [Oh My Posh](https://github.com/JanDeDobbeleer/oh-my-posh) |
+| **fzf & zoxide** | Busca fuzzy interativa no terminal e navegação inteligente de diretórios | [fzf](https://github.com/junegunn/fzf) & [zoxide](https://github.com/ajeetdsouza/zoxide) |
+| **Bibata Cursor Theme** | Tema de cursor moderno e acessível de código aberto | [ful1e5/Bibata_Cursor](https://github.com/ful1e5/Bibata_Cursor) |
+| **OpenSC & p11-kit** | Bibliotecas PKCS#11 para suporte a Smartcards e tokens digitais A3 | [OpenSC/OpenSC](https://github.com/OpenSC/OpenSC) |
 | **Powerlevel10k** | Tema de alta performance para Zsh com suporte visual e git instantâneo | [romkatv/powerlevel10k](https://github.com/romkatv/powerlevel10k) |
 | **COSMIC Status Hub** | Applet nativo de bandeja (`StatusNotifierItem`) com gaveta compacta, fixação (`pin`) e reordenação ao vivo | [marcelogomes90/cosmic-ext-applet-status-hub](https://github.com/marcelogomes90/cosmic-ext-applet-status-hub) |
 | **COSMIC Sysmon** | Monitor minimalista e monocromático de CPU, RAM, GPU, disco e rede para o painel COSMIC | [leonardo-panseri/cosmic-ext-applet-sysmon](https://github.com/leonardo-panseri/cosmic-ext-applet-sysmon) |
