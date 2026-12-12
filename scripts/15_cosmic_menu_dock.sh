@@ -170,6 +170,7 @@ cat << 'EOF' > "$REAL_HOME/.config/cosmic/com.system76.CosmicAppLibrary/v1/group
             exclude: [
                 "com.system76.CosmicEdit",
                 "com.system76.CosmicFiles",
+                "texplorer",
                 "org.gnome.Nautilus",
                 "com.nextcloud.desktopclient.nextcloud",
             ],
@@ -201,7 +202,7 @@ log_msg "INFO" "Configurando aplicativos favoritos..."
 cat << 'EOF' > "$REAL_HOME/.config/cosmic/com.system76.CosmicAppList/v1/favorites"
 [
     "firefox",
-    "org.gnome.Nautilus",
+    "texplorer",
     "onedrive-x86",
     "antigravity",
     "code",

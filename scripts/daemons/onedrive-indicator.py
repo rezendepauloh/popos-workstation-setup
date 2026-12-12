@@ -4,7 +4,7 @@ onedrive-indicator.py
 AppIndicator/StatusNotifierItem daemon for Microsoft OneDrive (MPMS) on Wayland/COSMIC Desktop.
 Provides a native panel tray icon with quick actions:
 - Status indicator (Connected / Disconnected / Syncing)
-- Open Local Folder (~/OneDrive_MPMS) in Nautilus
+- Open Local Folder (~/OneDrive_MPMS) in TExplorer (with xdg-open fallback)
 - Sync OneDrive Files silently inside the Windows 11 VM (RemoteApp /background)
 - Remount SMB Share
 - Open OneDrive in Web Browser (Multi-tenant M365 SSO)
@@ -210,7 +210,7 @@ class OneDriveIndicator:
         self.sync_files_item.connect('activate', self.on_sync_onedrive_files)
         self.menu.append(self.sync_files_item)
 
-        # Remontar compartilhamento SMB no Nautilus
+        # Remontar compartilhamento SMB GVFS
         item_sync = Gtk.MenuItem(label="🔄 Remontar Compartilhamento SMB")
         item_sync.connect('activate', self.on_sync_smb)
         self.menu.append(item_sync)
@@ -300,7 +300,11 @@ class OneDriveIndicator:
 
     def on_open_folder(self, _widget):
         try:
-            subprocess.Popen(['xdg-open', LOCAL_PATH])
+            fm_bin = shutil.which('texplorer') or shutil.which('nautilus')
+            if fm_bin:
+                subprocess.Popen([fm_bin, LOCAL_PATH])
+            else:
+                subprocess.Popen(['xdg-open', LOCAL_PATH])
         except Exception as e:
             print(f"[OneDriveIndicator] Erro ao abrir pasta: {e}")
 
@@ -407,7 +411,7 @@ class OneDriveIndicator:
                             pass
 
                 if final_status and final_status.get('state') == 'completed':
-                    # Garante montagem SMB atualizada no Nautilus
+                    # Garante montagem SMB GVFS atualizada
                     sync_script = os.path.expanduser('~/.local/bin/winapps-smb-sync.sh')
                     if os.path.exists(sync_script):
                         try:

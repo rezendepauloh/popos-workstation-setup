@@ -1,6 +1,6 @@
 #!/bin/bash
 # ==============================================================================
-# Módulo 09: Associação do ArtCraft Suite (WordCraft, GridCraft, DeckCraft) como Padrão
+# Módulo 09: Associação do ArtCraft Suite (WordCraft, GridCraft, DeckCraft) e TExplorer como Padrão
 # ==============================================================================
 
 set -e
@@ -14,7 +14,7 @@ if check_flag "$FLAG_NAME" "$@"; then
     exit 0
 fi
 
-log_msg "HEADER" "09. DEFININDO ARTCRAFT SUITE COMO APLICATIVO PADRÃO (OFFICE & NAUTILUS)"
+log_msg "HEADER" "09. DEFININDO ARTCRAFT SUITE & TEXPLORER COMO APLICATIVOS PADRÃO"
 
 # 1. Garantir symlinks para GridCraft e DeckCraft em ~/.local/bin
 log_msg "INFO" "Configurando executáveis e atalhos da suíte ArtCraft..."
@@ -125,10 +125,11 @@ for mime in "${DECK_MIMES[@]}"; do
     run_as_user gio mime "$mime" ai.storyteller.deckcraft.desktop 2>/dev/null || true
 done
 
-# 4. Associa o Nautilus (GNOME Files) como gerenciador de pastas/diretórios padrão (inode/directory)
-log_msg "INFO" "Definindo Nautilus como gerenciador de arquivos padrão (inode/directory)..."
-run_as_user xdg-mime default org.gnome.Nautilus.desktop inode/directory 2>/dev/null || true
-run_as_user gio mime inode/directory org.gnome.Nautilus.desktop 2>/dev/null || true
+# 4. Associa o TExplorer como gerenciador de pastas/diretórios padrão (inode/directory)
+# (mantendo Nautilus instalado em segundo plano como fallback)
+log_msg "INFO" "Definindo TExplorer como gerenciador de arquivos padrão (inode/directory)..."
+run_as_user xdg-mime default texplorer.desktop inode/directory 2>/dev/null || true
+run_as_user gio mime inode/directory texplorer.desktop 2>/dev/null || true
 
 # 5. Persistência garantida em ~/.config/mimeapps.list e ~/.config/cosmic-mimeapps.list
 mkdir -p "$REAL_HOME/.config"
@@ -146,11 +147,15 @@ for mime_file in "$REAL_HOME/.config/mimeapps.list" "$REAL_HOME/.config/cosmic-m
         for mime in "${DECK_MIMES[@]}"; do
             sed -i "s|^$mime=.*|$mime=ai.storyteller.deckcraft.desktop|g" "$mime_file"
         done
-        # Nautilus
-        sed -i 's|^inode/directory=.*|inode/directory=org.gnome.Nautilus.desktop|g' "$mime_file"
+        # TExplorer (gerenciador de arquivos padrão)
+        if grep -q '^inode/directory=' "$mime_file"; then
+            sed -i 's|^inode/directory=.*|inode/directory=texplorer.desktop|g' "$mime_file"
+        else
+            echo 'inode/directory=texplorer.desktop' >> "$mime_file"
+        fi
     fi
     chown "$REAL_USER:$REAL_USER" "$mime_file" 2>/dev/null || true
 done
 
 set_flag "$FLAG_NAME"
-log_msg "SUCCESS" "ArtCraft Suite configurado com sucesso como padrão (WordCraft, GridCraft, DeckCraft e Nautilus)!"
+log_msg "SUCCESS" "ArtCraft Suite & TExplorer configurados com sucesso como padrão (WordCraft, GridCraft, DeckCraft e TExplorer)!"

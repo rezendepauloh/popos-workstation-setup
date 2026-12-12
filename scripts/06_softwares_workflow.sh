@@ -523,6 +523,14 @@ else
     log_msg "WARN" "Não foi possível obter o link do deb do Balena Etcher via API do GitHub. Tentando repositório ou ignorando..."
 fi
 
+# 7. TExplorer (Gerenciador de Arquivos GPU-accelerated em Rust/GPUI com patches COSMIC Wayland + SMB GVFS)
+log_msg "INFO" "Instalando e configurando TExplorer..."
+if [ -x "$BASE_DIR/util/texplorer/install_texplorer.sh" ]; then
+    "$BASE_DIR/util/texplorer/install_texplorer.sh" || log_msg "WARN" "Falha ao instalar TExplorer via util/texplorer/install_texplorer.sh."
+else
+    log_msg "WARN" "Utilitário util/texplorer/install_texplorer.sh não encontrado."
+fi
+
 # Limpeza
 rm -rf "$WORK_TMP"
 

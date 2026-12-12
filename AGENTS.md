@@ -30,7 +30,7 @@ Pilares fundamentais:
 │   ├── 06_softwares_workflow.sh        # Apps de produtividade, Flatpaks base, Espanso v2.4.1 (Wayland) e Kando v3.0.0
 │   ├── 07_powershell7.sh               # PowerShell 7 (pwsh), Oh My Posh e módulos do Google Drive
 │   ├── 08_antigravity_ide.sh           # Google Antigravity IDE, perfil AppArmor e flags nativas Wayland
-│   ├── 09_onlyoffice_padrao.sh         # Associações XDG MIME para ArtCraft Suite (WordCraft, GridCraft, DeckCraft) e Nautilus
+│   ├── 09_onlyoffice_padrao.sh         # Associações XDG MIME para ArtCraft Suite (WordCraft, GridCraft, DeckCraft) e TExplorer
 │   ├── 10_cosmic_applets_custom.sh     # Applets COSMIC (Now Playing, Sysmon, Status Hub, Weather, YapCap, Drives)
 │   ├── 11_mouse_gaming.sh              # Logitech G502 X via ratbagctl (1000Hz, flat profile, macros onboard)
 │   ├── 12_wacom_tablet.sh              # Driver kernel wacom.ko, modo canhoto 180° no COSMIC e ExpressKeys daemon
@@ -64,7 +64,7 @@ Pilares fundamentais:
 │   ├── test_in_docker.sh               # Sandbox completo em container Docker com binários de hardware mockados
 │   ├── unit/                           # Testes de sintaxe Bash/Python, 00_comum.sh e lógica dos daemons/patches
 │   └── integration/                    # Testes do orquestrador CLI, coerência de módulos e transformações JSON/RON
-├── util/                               # Utilitários standalone (android-backup/, docker-update/, remote-devices/, update-antigravity/ e winapps/)
+├── util/                               # Utilitários standalone (android-backup/, docker-update/, remote-devices/, texplorer/, update-antigravity/ e winapps/)
 ├── workstation-hub/                    # GUI nativa COSMIC (Rust + libcosmic) desacoplada da CLI (Cargo.toml, justfile, src/, res/, tests/)
 └── Docs/                               # Documentação técnica profunda, guias e relatórios de issues upstream
 ```

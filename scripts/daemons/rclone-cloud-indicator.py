@@ -10,7 +10,7 @@ Supports parameterized profiles:
 Provides a native panel tray icon with real-time status and quick actions:
 - Mount & systemd service status (Connected / Disconnected)
 - Cloud storage usage (df over FUSE mount) & VFS cache / pending uploads
-- Open Local Folder in Nautilus
+- Open Local Folder in TExplorer (with Nautilus/xdg-open fallback)
 - Open Cloud Service in Web Browser
 - Flush directory cache / sync (SIGHUP) & Remount / Restart systemd service
 - Quit Indicator
@@ -384,9 +384,9 @@ class RcloneCloudIndicator:
 
     def on_open_folder(self, _widget):
         try:
-            nautilus_bin = shutil.which('nautilus')
-            if nautilus_bin:
-                subprocess.Popen([nautilus_bin, self.local_path])
+            fm_bin = shutil.which('texplorer') or shutil.which('nautilus')
+            if fm_bin:
+                subprocess.Popen([fm_bin, self.local_path])
             else:
                 subprocess.Popen(['xdg-open', self.local_path])
         except Exception as e:

@@ -18,7 +18,8 @@ Docs/
 │   ├── indicadores_bandeja_rclone_cosmic.md          # Indicadores StatusNotifierItem (Google Drive, OneDrive Pessoal, MEGA)
 │   ├── comutacao_inteligente_audio_bt_g733.md        # Comutação automática de áudio (QCY H3S Bluetooth & Logitech G733 HID++)
 │   ├── como-parear-sunshine-moonlight-samsung-tv.md  # Streaming de jogos ultrawide para Smart TV Samsung Tizen
-│   ├── nautilus_gerenciador_arquivos_padrao.md       # Definição do Nautilus como gerenciador padrão no COSMIC
+│   ├── nautilus_gerenciador_arquivos_padrao.md       # Referência histórica do Nautilus (mantido como fallback)
+│   ├── texplorer_gerenciador_arquivos_padrao.md      # TExplorer (Rust/GPUI) como gerenciador padrão no COSMIC + patches Wayland/SMB
 │   ├── tema_escuro_botoes_vlc.md                     # Tema escuro e correção de botões no VLC via Qt Style Sheets
 │   ├── como-fazer-backup-android.md                  # Backup automatizado de celular Android via ADB de alta velocidade
 │   ├── como-atualizar-containers-docker.md           # Atualização automatizada de containers Docker (Compose & Standalone)
@@ -59,7 +60,8 @@ Docs/
 * **OneDrive Corporativo sem abrir VM:** [Guia de Integração do OneDrive MPMS](guias/onedrive_winapps_mpms_guia.md)
 * **Debloat e Otimização do Windows 11 KVM:** [Manual de Debloat e AutoLogon do WinApps](guias/otimizacao_debloat_winapps_vm.md)
 * **Smartcard A3 SafeNet eToken (PKCS#11 & Remmina):** [Configuração de Certificado Digital A3](guias/smartcard_safenet_etoken_remmina.md)
-* **Nautilus como Gerenciador Padrão:** [Configuração de Handlers XDG e COSMIC](guias/nautilus_gerenciador_arquivos_padrao.md)
+* **TExplorer como Gerenciador Padrão (com fallback Nautilus):** [Instalação Patcheada, Handlers XDG e COSMIC](guias/texplorer_gerenciador_arquivos_padrao.md)
+* **Nautilus (Fallback):** [Referência Histórica de Configuração](guias/nautilus_gerenciador_arquivos_padrao.md)
 
 ### 2. ⌨️ Teclado, Wayland & Ergonomia
 * **Cedilha e Aspas nos Apps Electron (Antigravity/VS Code/Chrome):** [Diagnóstico & Patch Binário de ui::CharacterComposer](issues/issue_chromium_electron_cedilha_wayland.md)

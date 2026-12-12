@@ -225,7 +225,7 @@ case "$1" in
         cd "$HOME/.local/share/winapps" && ./setup.sh --user
         ;;
     fix-smb)
-        echo "🔧 Ajustando roteamento SMB e montagem no Nautilus..."
+        echo "🔧 Ajustando roteamento SMB e montagem GVFS (TExplorer / Nautilus)..."
         if [ -x "$HOME/.local/bin/winapps-smb-sync.sh" ]; then
             "$HOME/.local/bin/winapps-smb-sync.sh" --once
         fi
@@ -247,8 +247,12 @@ case "$1" in
         echo "Comando enviado para a VM. Log disponível em ~/Compartilhado_VM/autologon_result.log"
         ;;
     onedrive)
-        echo "📂 Abrindo OneDrive Corporativo (MPMS) no Nautilus..."
-        gio open "smb://172.20.0.2/onedrive-mpms" 2>/dev/null || xdg-open "$HOME/OneDrive_MPMS"
+        echo "📂 Abrindo OneDrive Corporativo (MPMS) no gerenciador de arquivos..."
+        if command -v texplorer >/dev/null 2>&1 && [ -e "$HOME/OneDrive_MPMS" ]; then
+            texplorer "$HOME/OneDrive_MPMS" &
+        else
+            gio open "smb://172.20.0.2/onedrive-mpms" 2>/dev/null || xdg-open "$HOME/OneDrive_MPMS"
+        fi
         ;;
     sync-onedrive)
         echo "☁️  Disparando sincronização silenciosa do OneDrive MPMS na VM Windows..."
@@ -420,7 +424,7 @@ if [ -f "$V1_FILE" ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 7. Criar Ponto de Montagem e Marcador no Nautilus para o OneDrive Corporativo
+# 7. Criar Ponto de Montagem e Marcador GTK (TExplorer / Nautilus) para o OneDrive Corporativo
 # ------------------------------------------------------------------------------
 ONEDRIVE_MOUNT_POINT="$REAL_HOME/OneDrive_MPMS"
 GVFS_SMB_DIR="/run/user/${REAL_UID:-1000}/gvfs/smb-share:server=172.20.0.2,share=onedrive-mpms"
@@ -435,12 +439,18 @@ elif [ ! -L "$ONEDRIVE_MOUNT_POINT" ]; then
 fi
 chown -h "$REAL_USER:$REAL_USER" "$ONEDRIVE_MOUNT_POINT"
 
-# Adicionar marcador no Nautilus GTK bookmarks se ainda não existir
+# Adicionar marcador GTK bookmarks (sincronizado automaticamente pelo TExplorer e Nautilus)
 GTK_BOOKMARKS="$REAL_HOME/.config/gtk-3.0/bookmarks"
+mkdir -p "$(dirname "$GTK_BOOKMARKS")"
+touch "$GTK_BOOKMARKS"
 if [ -f "$GTK_BOOKMARKS" ]; then
-    # Garantir marcador SMB direto no Nautilus
+    # Marcador local via symlink ~/OneDrive_MPMS (funciona nativamente no TExplorer Quick Access)
+    if ! grep -q "file://$REAL_HOME/OneDrive_MPMS" "$GTK_BOOKMARKS"; then
+        echo "file://$REAL_HOME/OneDrive_MPMS OneDrive-MPMS" >> "$GTK_BOOKMARKS"
+    fi
+    # Garantir marcador SMB direto (compatibilidade GVFS / Nautilus fallback)
     if ! grep -q "smb://172.20.0.2/onedrive-mpms" "$GTK_BOOKMARKS"; then
-        echo "smb://172.20.0.2/onedrive-mpms OneDrive-MPMS" >> "$GTK_BOOKMARKS"
+        echo "smb://172.20.0.2/onedrive-mpms OneDrive-MPMS (SMB)" >> "$GTK_BOOKMARKS"
     fi
     chown "$REAL_USER:$REAL_USER" "$GTK_BOOKMARKS"
 fi
@@ -551,24 +561,24 @@ Name=Reparar Login Automatico Sem Senha
 Exec=$REAL_HOME/.local/bin/winapps-vm fix-autologon
 EOF
 
-# Lançador nativo do OneDrive Corporativo para abrir diretamente no Nautilus
+# Lançador nativo do OneDrive Corporativo para abrir diretamente no TExplorer (com fallback GVFS)
 cat << EOF > "$DESKTOP_DIR/onedrive-x86.desktop"
 [Desktop Entry]
 Name=Microsoft OneDrive (MPMS)
 GenericName=Armazenamento em Nuvem MPMS
-Comment=Acessar arquivos do OneDrive corporativo (MPMS) diretamente pelo Nautilus
+Comment=Acessar arquivos do OneDrive corporativo (MPMS) diretamente pelo TExplorer
 Exec=gio open smb://172.20.0.2/onedrive-mpms
 Icon=onedrive
 Terminal=false
 Type=Application
 Categories=Office;Network;FileManager;
-Keywords=onedrive;mpms;nuvem;arquivos;nautilus;share;
+Keywords=onedrive;mpms;nuvem;arquivos;texplorer;nautilus;share;
 StartupNotify=true
 Actions=OpenLocalFolder;SyncOneDriveFiles;SyncSMB;WebOneDrive;WindowsRemmina;
 
 [Desktop Action OpenLocalFolder]
 Name=Abrir Pasta Local (~/OneDrive_MPMS)
-Exec=nautilus $REAL_HOME/OneDrive_MPMS
+Exec=texplorer $REAL_HOME/OneDrive_MPMS
 
 [Desktop Action SyncOneDriveFiles]
 Name=Sincronizar Arquivos do OneDrive (VM)

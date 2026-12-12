@@ -213,6 +213,38 @@ class TestOrchestratorAndModules(unittest.TestCase):
             mod19_content = f.read()
         self.assertIn('--socket=pcsc org.mozilla.firefox', mod19_content)
 
+    def test_10_texplorer_default_file_manager_and_patches_configured(self):
+        """Valida TExplorer como gerenciador padrão (com fallback Nautilus) e patches Wayland/SMB."""
+        installer = os.path.join(ROOT_DIR, 'util', 'texplorer', 'install_texplorer.sh')
+        self.assertTrue(os.path.isfile(installer), "util/texplorer/install_texplorer.sh deve existir")
+        self.assertTrue(os.access(installer, os.X_OK), "install_texplorer.sh deve ser executável")
+        with open(installer, 'r', encoding='utf-8') as f:
+            inst_content = f.read()
+        self.assertIn('app_id: Some("texplorer".into())', inst_content)
+        self.assertIn('resolve_smb_local_path', inst_content)
+        self.assertIn('StartupWMClass=org.remmina.Remmina', inst_content)
+
+        with open(os.path.join(SCRIPTS_DIR, '06_softwares_workflow.sh'), 'r', encoding='utf-8') as f:
+            self.assertIn('util/texplorer/install_texplorer.sh', f.read())
+
+        with open(os.path.join(SCRIPTS_DIR, '09_onlyoffice_padrao.sh'), 'r', encoding='utf-8') as f:
+            mod09 = f.read()
+        self.assertIn('texplorer.desktop', mod09)
+        self.assertIn('inode/directory=texplorer.desktop', mod09)
+
+        with open(os.path.join(SCRIPTS_DIR, '14_cosmic_theme_restore.sh'), 'r', encoding='utf-8') as f:
+            self.assertIn('(appid: "texplorer", titles: [".*"])', f.read())
+
+        with open(os.path.join(SCRIPTS_DIR, '15_cosmic_menu_dock.sh'), 'r', encoding='utf-8') as f:
+            self.assertIn('"texplorer"', f.read())
+
+        with open(os.path.join(SCRIPTS_DIR, '13_kando_restore.sh'), 'r', encoding='utf-8') as f:
+            self.assertIn("'Navegador de Arquivos': 'texplorer'", f.read())
+
+        for daemon in ('onedrive-indicator.py', 'rclone-cloud-indicator.py'):
+            with open(os.path.join(DAEMONS_DIR, daemon), 'r', encoding='utf-8') as f:
+                self.assertIn("shutil.which('texplorer')", f.read())
+
 
 if __name__ == '__main__':
     unittest.main()

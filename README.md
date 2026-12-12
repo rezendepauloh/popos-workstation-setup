@@ -104,7 +104,7 @@
   * HD Storage 700: `/mnt/storage_700` (com ancoragem automática da pasta `~/Downloads`)
 * **Nuvens Sincronizadas (Rclone VFS) & Indicadores de Bandeja:**
   * Google Drive Pessoal (`~/GoogleDrive_Pessoal`), OneDrive Pessoal (`~/OneDrive_Pessoal`) e MEGA Pessoal (`~/Mega_Pessoal`) montados como serviços systemd com cache VFS sob demanda.
-  * **Indicadores Nativos no Painel COSMIC (StatusNotifierItem):** Daemon unificado [scripts/daemons/rclone-cloud-indicator.py](scripts/daemons/rclone-cloud-indicator.py) (`gdrive-indicator.service`, `onedrive-pessoal-indicator.service` e `mega-indicator.service`) com ícones SVG/PNG dedicados, monitoramento em tempo real de montagem/espaço/cache VFS, flush de cache (`SIGHUP`), remontagem de serviço e atalhos para Nautilus e Web ([Docs/guias/indicadores_bandeja_rclone_cosmic.md](Docs/guias/indicadores_bandeja_rclone_cosmic.md)).
+  * **Indicadores Nativos no Painel COSMIC (StatusNotifierItem):** Daemon unificado [scripts/daemons/rclone-cloud-indicator.py](scripts/daemons/rclone-cloud-indicator.py) (`gdrive-indicator.service`, `onedrive-pessoal-indicator.service` e `mega-indicator.service`) com ícones SVG/PNG dedicados, monitoramento em tempo real de montagem/espaço/cache VFS, flush de cache (`SIGHUP`), remontagem de serviço e atalhos para TExplorer (fallback Nautilus) e Web ([Docs/guias/indicadores_bandeja_rclone_cosmic.md](Docs/guias/indicadores_bandeja_rclone_cosmic.md)).
 * **Servidor Samba Local (`/mnt/storage_700/samba`):**
   * Compartilhamento de rede (`192.168.0.0/24`) com o share `[Storage700]` compatível com a rede do UmbrelOS.
 * **Tailscale (Mesh VPN WireGuard):** VPN ponto a ponto segura entre computadores, celulares e servidores.
@@ -113,7 +113,7 @@
 
 ### 7. Trabalho Remoto (MPMS), WinApps & OneDrive Integrado
 * **OneDrive Corporativo (MPMS) Acessível Nativamente no Linux:**
-  * Acesso direto aos arquivos corporativos através do Nautilus e do gerenciador de arquivos via montagem local SMB/GVFS, sem precisar abrir a VM Windows.
+  * Acesso direto aos arquivos corporativos através do TExplorer (com Nautilus em fallback) via montagem local SMB/GVFS, sem precisar abrir a VM Windows.
   * **Indicador de Bandeja Oficial:** Daemon [scripts/daemons/onedrive-indicator.py](scripts/daemons/onedrive-indicator.py) (`onedrive-indicator.service`) com ícone oficial SVG na barra de status superior do COSMIC e menu com atalhos rápidos para abrir pasta local, sincronização, web SharePoint e máquina virtual.
   * Overrides Flatpak aplicados para permitir que aplicativos isolados (como o ZapZap) acessem e anexem arquivos diretamente da montagem do OneDrive.
 * **WinApps & Windows 11 KVM:**
@@ -157,7 +157,7 @@
 │   ├── 06_softwares_workflow.sh        # Apps essenciais, Espanso v2.4.1, Kando v3.0.0 e Flatpaks
 │   ├── 07_powershell7.sh               # Microsoft PowerShell 7 (pwsh) oficial e Oh My Posh
 │   ├── 08_antigravity_ide.sh           # Google Antigravity IDE (AppArmor, Wayland flags e atalhos)
-│   ├── 09_onlyoffice_padrao.sh         # ArtCraft Suite (WordCraft, GridCraft, DeckCraft) como padrão
+│   ├── 09_onlyoffice_padrao.sh         # ArtCraft Suite (WordCraft, GridCraft, DeckCraft) & TExplorer como padrão
 │   ├── 10_cosmic_applets_custom.sh     # Applets COSMIC (Now Playing, Sysmon, Status Hub, Clima, YapCap, Drives)
 │   ├── 11_mouse_gaming.sh              # Logitech G502 X (1000Hz, perfil flat, macros onboard)
 │   ├── 12_wacom_tablet.sh              # Driver kernel wacom.ko, Modo Canhoto e daemon de ExpressKeys
@@ -204,6 +204,8 @@
 │   │   ├── samsung_tv_remote.py        # Controle Tizen LAN (:8001) e Wake-on-LAN
 │   │   ├── tv_diagnostics.py           # Diagnóstico, apps, SDB/ADB e sideload (Samsung Tizen + SEMP Google TV)
 │   │   └── win_remote.sh               # Windows 11 via OpenSSH, RDP e Wake-on-LAN
+│   ├── texplorer/
+│   │   └── install_texplorer.sh        # Instalação e build patcheado do TExplorer (app_id Wayland + SMB GVFS)
 │   ├── update-antigravity/
 │   │   └── update_antigravity.sh       # Atualização do Google Antigravity IDE com patch de cedilha/Wayland
 │   └── winapps/                        # Scripts de debloat, AutoLogon e sync OneDrive para VM Windows (WinApps)
@@ -237,6 +239,7 @@
     │   ├── guia_testes_automatizados.md
     │   ├── indicadores_bandeja_rclone_cosmic.md
     │   ├── nautilus_gerenciador_arquivos_padrao.md
+    │   ├── texplorer_gerenciador_arquivos_padrao.md
     │   ├── onedrive_winapps_mpms_guia.md
     │   ├── otimizacao_debloat_winapps_vm.md
     │   ├── sincronizacao_backups_homelab.md
