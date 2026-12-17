@@ -4,11 +4,11 @@ Este documento descreve a migração do gerenciador de arquivos padrão no **Pop
 
 ---
 
-## 🎯 Por que TExplorer + Patches Locais?
+## 🎯 Upstream Integrado (v1.4.1+) & Correções Contribuídas
 
-O **TExplorer** oferece navegação acelerada por GPU, abas, modo *dual-pane* (split), QuickLook, Disk Space Analyzer, sincronização nativa de `GTK Bookmarks` e suporte a montagens GVFS/SMB/SFTP.
+O **TExplorer** oferece navegação acelerada por GPU, abas, modo *dual-pane* (split), QuickLook, Disk Space Analyzer, sincronização nativa de `GTK Bookmarks`, suporte nativo a **Português do Brasil (`pt-BR`)** e montagens GVFS/SMB/SFTP.
 
-Na versão upstream `v1.2.0`, dois bugs afetam especificamente usuários de **COSMIC Wayland** e **SMB no Linux**:
+Três correções desenvolvidas nesta workstation para **COSMIC Wayland** e **SMB no Linux** foram aceitas upstream no `Textic/TExplorer` (PR #38, a partir da `v1.2.1`), e o suporte a i18n + `pt-BR` foi integrado a partir da `v1.3.0` (Issue #39 / PR #41), dispensando patches locais na **`v1.4.1+`**:
 
 1. **Ícone do Remmina na Dock & falha ao restaurar após minimizar:**
    * **Causa-raiz:** Em `crates/texplorer-app/src/main.rs` (`resolve_window_options`), o `WindowOptions` do GPUI não definia `app_id` (enviando `app_id = ""` ao compositor Wayland). Como `/var/lib/flatpak/exports/share/applications/org.remmina.Remmina.desktop` declara `StartupWMClass=` vazio, o COSMIC App List associava a janela do TExplorer ao Remmina, quebrando o ícone e o ciclo de minimizar/restaurar na Dock.

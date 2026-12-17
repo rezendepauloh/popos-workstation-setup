@@ -220,8 +220,8 @@ class TestOrchestratorAndModules(unittest.TestCase):
         self.assertTrue(os.access(installer, os.X_OK), "install_texplorer.sh deve ser executável")
         with open(installer, 'r', encoding='utf-8') as f:
             inst_content = f.read()
-        self.assertIn('app_id: Some("texplorer".into())', inst_content)
-        self.assertIn('resolve_smb_local_path', inst_content)
+        self.assertIn('v1.4.1', inst_content)
+        self.assertIn('TEXPLORER_UMBREL_SMB_HOST', inst_content)
         self.assertIn('StartupWMClass=org.remmina.Remmina', inst_content)
 
         with open(os.path.join(SCRIPTS_DIR, '06_softwares_workflow.sh'), 'r', encoding='utf-8') as f:
