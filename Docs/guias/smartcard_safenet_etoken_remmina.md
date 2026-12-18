@@ -1,28 +1,30 @@
-# Guia Técnico: Certificado Digital A3 (SafeNet eToken) & Redirecionamento Smartcard no Remmina RDP
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](smartcard_safenet_etoken_remmina.pt-BR.md)
 
-Este guia documenta a arquitetura e a configuração idempotente do token USB **SafeNet eToken 5110 SC / Token JC** (`0529:0620`) no **Pop!_OS 24.04 LTS (COSMIC)**, cobrindo tanto o uso local (navegadores e assinadores PKCS#11) quanto o redirecionamento via **Remmina RDP** para a estação Windows do MPMS.
+# Technical Guide: A3 Digital Certificate (SafeNet eToken) & Smartcard Redirection in Remmina RDP
 
----
-
-## 1. Arquitetura em Camadas
-
-1. **Camada PC/SC + CCID (Host Linux):**
-   - Pacotes: `pcscd`, `pcsc-tools`, `libccid`.
-   - O driver `libccid` comunica diretamente com o dispositivo USB CCID (`0529:0620` — *Aladdin Knowledge Systems Token JC / eToken 5110 SC*).
-   - Os units systemd `pcscd.socket` e `pcscd.service` mantêm o barramento `/run/pcscd/pcscd.comm` ativo sob demanda.
-2. **Camada PKCS#11 Local (Navegadores & Assinadores):**
-   - Pacotes: `opensc`, `opensc-pkcs11`, `libnss3-tools`, `p11-kit`, `p11-kit-modules`.
-   - O módulo `p11-kit-proxy.so` é registrado no cofre NSS do usuário (`~/.pki/nssdb` via `modutil`), permitindo que **Google Chrome** e **Brave** enxerguem automaticamente qualquer provedor PKCS#11 listado no `p11-kit`.
-   - Caso algum sistema/assinador local exija o middleware proprietário **SafeNet Authentication Client (SAC)**, basta colocar o pacote `.deb` oficial em `config/safenet/` antes de rodar o módulo 23 (ou instalá-lo normalmente): o script detecta `/usr/lib/libeTPkcs11.so` (ou `libeToken.so`) e registra `/etc/pkcs11/modules/safenet-etoken.module`.
-3. **Camada RDP (Remmina + FreeRDP 3):**
-   - O perfil RDP corporativo (`group=MPMS`) no Remmina é provisionado com `sharesmartcard=1` e `smartcardname=` (compartilha todos os leitores PC/SC disponíveis).
-   - O FreeRDP 3 encaminha os comandos APDU do Windows remoto diretamente para o `pcscd` local; o Windows remoto utiliza seu próprio driver/minidriver SafeNet sem conflito com o host Linux.
+This guide documents the architecture and idempotent configuration of the **SafeNet eToken 5110 SC / Token JC** (`0529:0620`) USB token on **Pop!_OS 24.04 LTS (COSMIC)**, covering both local usage (browsers and PKCS#11 signers) and redirection via **Remmina RDP** to the MPMS Windows workstation.
 
 ---
 
-## 2. Provisionamento Idempotente
+## 1. Layered Architecture
 
-O suporte completo é aplicado pelo módulo [23_trabalho_remoto_vpn_rdp.sh](../../scripts/23_trabalho_remoto_vpn_rdp.sh):
+1. **PC/SC + CCID Layer (Linux Host):**
+   - Packages: `pcscd`, `pcsc-tools`, `libccid`.
+   - The `libccid` driver communicates directly with the USB CCID device (`0529:0620` — *Aladdin Knowledge Systems Token JC / eToken 5110 SC*).
+   - The `pcscd.socket` and `pcscd.service` systemd units keep the `/run/pcscd/pcscd.comm` bus active on demand.
+2. **Local PKCS#11 Layer (Browsers & Signers):**
+   - Packages: `opensc`, `opensc-pkcs11`, `libnss3-tools`, `p11-kit`, `p11-kit-modules`.
+   - The `p11-kit-proxy.so` module is registered in the user's NSS store (`~/.pki/nssdb` via `modutil`), allowing **Google Chrome** and **Brave** to automatically see any PKCS#11 provider listed in `p11-kit`.
+   - If a local system/signer requires the proprietary **SafeNet Authentication Client (SAC)** middleware, simply place the official `.deb` package in `config/safenet/` before running module 23 (or install it normally): the script detects `/usr/lib/libeTPkcs11.so` (or `libeToken.so`) and registers `/etc/pkcs11/modules/safenet-etoken.module`.
+3. **RDP Layer (Remmina + FreeRDP 3):**
+   - The corporate RDP profile (`group=MPMS`) in Remmina is provisioned with `sharesmartcard=1` and `smartcardname=` (shares all available PC/SC readers).
+   - FreeRDP 3 forwards APDU commands from the remote Windows machine directly to the local `pcscd`; the remote Windows machine uses its own SafeNet driver/minidriver without conflicting with the Linux host.
+
+---
+
+## 2. Idempotent Provisioning
+
+Full support is applied by module [23_trabalho_remoto_vpn_rdp.sh](../../scripts/23_trabalho_remoto_vpn_rdp.sh):
 
 ```bash
 sudo ./scripts/23_trabalho_remoto_vpn_rdp.sh --force
@@ -30,39 +32,39 @@ sudo ./scripts/23_trabalho_remoto_vpn_rdp.sh --force
 
 ---
 
-## 3. Uso Local vs. Redirecionamento Remmina RDP
+## 3. Local Usage vs. Remmina RDP Redirection
 
-* **No Remmina RDP (estação Windows remota):** funciona imediatamente apenas com `pcscd` + `libccid`, pois o Windows remoto utiliza o próprio driver SafeNet através do canal PC/SC redirecionado (`sharesmartcard=1`), não exigindo SafeNet Authentication Client no Linux.
-* **No Linux local (Chrome, Brave, assinadores):** alguns tokens **eToken 5110 SC** (como `ATR: 3B D5 18 00 81 31 FE 7D 80 73 C8 21 10 F4`) exibem `(token not recognized)` no `opensc-pkcs11`. Nesse caso, utilize o pacote **SafeNet Authentication Client (SAC) 10.9 GA**:
-  1. Baixe o pacote oficial pela [base de conhecimento da DigiCert](https://knowledge.digicert.com/general-information/how-to-download-safenet-authentication-client) (link direto: `https://www.digicert.com/StaticFiles/Linux_SAC_10.9_GA.zip`).
-  2. Extraia o `.zip` e copie o `.deb` headless (`SAC_10.9 GA/Installation/withoutUI/Ubuntu-2204/safenetauthenticationclient-core_10.9.4723_amd64.deb`) para `config/safenet/` no repositório.
-  3. Execute `sudo ./scripts/23_trabalho_remoto_vpn_rdp.sh --force` para instalar o pacote e registrar automaticamente `libeTPkcs11.so` no `p11-kit` (`/etc/pkcs11/modules/safenet-etoken.module`) e no cofre NSS (`~/.pki/nssdb`).
+* **In Remmina RDP (remote Windows workstation):** works immediately with just `pcscd` + `libccid`, since the remote Windows machine uses its own SafeNet driver over the redirected PC/SC channel (`sharesmartcard=1`), without requiring SafeNet Authentication Client on Linux.
+* **On local Linux (Chrome, Brave, signers):** some **eToken 5110 SC** tokens (such as `ATR: 3B D5 18 00 81 31 FE 7D 80 73 C8 21 10 F4`) show `(token not recognized)` in `opensc-pkcs11`. In that case, use the **SafeNet Authentication Client (SAC) 10.9 GA** package:
+  1. Download the official package from the [DigiCert Knowledge Base](https://knowledge.digicert.com/general-information/how-to-download-safenet-authentication-client) (direct link: `https://www.digicert.com/StaticFiles/Linux_SAC_10.9_GA.zip`).
+  2. Extract the `.zip` and copy the headless `.deb` (`SAC_10.9 GA/Installation/withoutUI/Ubuntu-2204/safenetauthenticationclient-core_10.9.4723_amd64.deb`) to `config/safenet/` in the repository.
+  3. Run `sudo ./scripts/23_trabalho_remoto_vpn_rdp.sh --force` to install the package and automatically register `libeTPkcs11.so` in `p11-kit` (`/etc/pkcs11/modules/safenet-etoken.module`) and in the NSS store (`~/.pki/nssdb`).
 
 ---
 
-## 4. Comandos de Verificação & Testes em Navegador
+## 4. Verification Commands & Browser Tests
 
-1. **Detecção física USB:**
+1. **Physical USB detection:**
    ```bash
    lsusb | grep -i 0529:0620
    ```
-2. **Status do serviço PC/SC e leitura do token:**
+2. **PC/SC service status and token reading:**
    ```bash
    systemctl status pcscd.socket pcscd.service
    pcsc_scan -n
    ```
-3. **Listagem de módulos e objetos PKCS#11:**
+3. **Listing PKCS#11 modules and objects:**
    ```bash
    p11-kit list-modules
    opensc-tool -n
    pkcs11-tool --module /usr/lib/x86_64-linux-gnu/opensc-pkcs11.so -L
    ```
-4. **Verificação do cofre NSS (Chrome / Brave):**
+4. **NSS store verification (Chrome / Brave):**
    ```bash
    modutil -list -dbdir sql:$HOME/.pki/nssdb
    certutil -L -d sql:$HOME/.pki/nssdb -h all
    ```
-5. **Teste em navegador / sites ICP-Brasil (após SAC instalado para uso local):**
-   * **Chrome / Brave:** acesse `chrome://settings/certificates` (aba *Seus certificados*) para confirmar se o certificado A3 aparece.
-   * **Portal gov.br:** `https://sso.acesso.gov.br` (opção *Seu certificado digital*).
-   * **e-CAC (Receita Federal):** `https://cav.receita.fazenda.gov.br` (login via certificado digital).
+5. **Browser / ICP-Brasil website tests (after SAC is installed for local use):**
+   * **Chrome / Brave:** open `chrome://settings/certificates` (*Your certificates* tab) to confirm the A3 certificate appears.
+   * **gov.br Portal:** `https://sso.acesso.gov.br` (*Your digital certificate* option).
+   * **e-CAC (Receita Federal):** `https://cav.receita.fazenda.gov.br` (login via digital certificate).

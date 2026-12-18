@@ -1,26 +1,28 @@
-# 🚀 Roadmap de Melhorias & Otimizações Futuras (Pop!_OS Workstation)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](melhorias_futuras_workstation.pt-BR.md)
 
-Este documento reúne uma análise abrangente de melhorias técnicas recomendadas para a workstation, divididas por categorias (Performance, Áudio/Multimídia, Backup, Dev & Contêineres, Segurança e Armazenamento). 
+# 🚀 Future Improvements & Optimizations Roadmap (Pop!_OS Workstation)
 
-São sugestões de alto valor prático para serem avaliadas e implementadas futuramente sob demanda.
+This document gathers a comprehensive analysis of recommended technical improvements for the workstation, divided by categories (Performance, Audio/Multimedia, Backup, Dev & Containers, Security, and Storage).
+
+These are high practical-value suggestions to be evaluated and implemented in the future on demand.
 
 ---
 
-## ⚡ 1. Performance de Kernel, Memória & I/O
+## ⚡ 1. Kernel, Memory & I/O Performance
 
-### 🔹 A. ZRAM com Compressão Zstandard (`systemd-zram-generator`)
-* **O que é:** Cria um dispositivo de swap compactado dinamicamente na própria memória RAM usando o algoritmo ultrarrápido **zstd**.
-* **Benefício:** Reduz drasticamente a escrita de swap no SSD NVMe, aumenta a vida útil dos discos e evita travamentos quando múltiplos ambientes pesados estão abertos simultaneamente (Antigravity IDE + VS Code + Docker + modelos de IA/NLP do spaCy).
-* **Como implementar:**
+### 🔹 A. ZRAM with Zstandard Compression (`systemd-zram-generator`)
+* **What it is:** Creates a dynamically compressed swap device directly in RAM using the ultra-fast **zstd** algorithm.
+* **Benefit:** Drastically reduces swap writes to the NVMe SSD, extends drive lifespan, and prevents freezes when multiple heavy environments are open simultaneously (Antigravity IDE + VS Code + Docker + spaCy AI/NLP models).
+* **How to implement:**
   ```bash
   sudo apt install -y systemd-zram-generator
-  # Configurar em /etc/systemd/zram-generator.conf
+  # Configure in /etc/systemd/zram-generator.conf
   ```
 
-### 🔹 B. Elevação dos Limites de Inotify e File Descriptors (`sysctl.d`)
-* **O que é:** Limites do kernel para monitoramento de arquivos em tempo real.
-* **Benefício:** Evita erros como *"ENOSPC: System limit for number of file watchers reached"* comuns no VS Code, Antigravity, Espanso, Vite/Node.js e Rust Analyzer em projetos com muitos arquivos.
-* **Valores sugeridos (`/etc/sysctl.d/99-dev-limits.conf`):**
+### 🔹 B. Increasing Inotify and File Descriptor Limits (`sysctl.d`)
+* **What it is:** Kernel limits for real-time file monitoring.
+* **Benefit:** Prevents errors such as *"ENOSPC: System limit for number of file watchers reached"* common in VS Code, Antigravity, Espanso, Vite/Node.js, and Rust Analyzer in projects with many files.
+* **Suggested values (`/etc/sysctl.d/99-dev-limits.conf`):**
   ```ini
   fs.inotify.max_user_watches = 524288
   fs.inotify.max_user_instances = 1024
@@ -31,62 +33,62 @@ São sugestões de alto valor prático para serem avaliadas e implementadas futu
 
 ---
 
-## 🎧 2. Áudio de Baixa Latência & Bluetooth de Alta Fidelidade (PipeWire)
+## 🎧 2. Low-Latency Audio & High-Fidelity Bluetooth (PipeWire)
 
-### 🔹 A. Ajuste de Quantum do PipeWire
-* **O que é:** Otimização do buffer de áudio do servidor PipeWire.
-* **Benefício:** Reduz a latência de áudio para menos de 10ms em jogos, chamadas e reprodução de mídia, eliminando micro-estalos (*pops/crackles*).
-* **Configuração:** Ajustar `default.clock.quantum = 512` em `~/.config/pipewire/pipewire.conf.d/latency.conf`.
+### 🔹 A. PipeWire Quantum Tuning
+* **What it is:** Audio buffer optimization for the PipeWire server.
+* **Benefit:** Reduces audio latency to under 10ms in games, calls, and media playback, eliminating micro-crackles (*pops/crackles*).
+* **Configuration:** Set `default.clock.quantum = 512` in `~/.config/pipewire/pipewire.conf.d/latency.conf`.
 
-### 🔹 B. Codecs Bluetooth Audiófilos (LDAC / AAC / aptX HD)
-* **O que é:** Habilitação completa de codecs de alta definição no módulo `libspa-0.2-bluetooth`.
-* **Benefício:** Qualidade máxima de som ao conectar fones e caixas de som Bluetooth modernos.
-
----
-
-## 🛡️ 3. Segurança, Firewall & Rede Local
-
-### 🔹 A. Ativação do UFW (Firewall do Sistema)
-* **O que é:** Ativação do firewall nativo do Linux com regras controladas.
-* **Benefício:** Protege a máquina contra varreduras de portas em redes Wi-Fi públicas/externas sem bloquear conexões essenciais de desenvolvimento local:
-  * Permitir: Rede local privada, LocalSend (`53317`), KDE Connect (`1714:1764`), portas de desenvolvimento (`3000`, `5173`, `8000`, `8080`).
-  * Bloquear: Todas as demais entradas externas não solicitadas.
+### 🔹 B. Audiophile Bluetooth Codecs (LDAC / AAC / aptX HD)
+* **What it is:** Full enablement of high-definition codecs in the `libspa-0.2-bluetooth` module.
+* **Benefit:** Maximum sound quality when connecting modern Bluetooth headphones and speakers.
 
 ---
 
-## 🐳 4. Dev, Docker & Manutenção de Contêineres
+## 🛡️ 3. Security, Firewall & Local Network
 
-### 🔹 B. Ativação sob Demanda do Daemon do Docker (`docker.socket`)
-* **O que é:** Configurar o systemd para iniciar o daemon pesado do Docker apenas quando o primeiro comando `docker` ou `docker compose` for executado no terminal.
-* **Benefício:** Economiza até 500MB de RAM e ciclos de CPU durante a inicialização do sistema, acelerando ainda mais o login.
-
-### 🔹 C. Rotina de Limpeza de Imagens Órfãs
-* **O que é:** Integrar ao script `22_limpeza_otimizacao.sh` um comando `docker system prune -f --volumes` (com confirmação ou verificação) para evitar acúmulo de gigabytes de camadas e imagens antigas no SSD.
-
----
-
-## 💾 5. Automação de Backup das Configurações (Dotfiles & Automações)
-
-### 🔹 A. Script de Backup Agendado para Nuvem / HD Storage
-* **O que é:** Um script simples executado semanalmente via Systemd Timer para compactar e enviar um snapshot criptografado das pastas vitais:
-  * `~/.config/espanso/` (Automações STI e scripts)
-  * `~/.config/copyq/` (Histórico de transferências)
-  * `~/.config/kando/` (Menus radiais)
-  * `~/Documentos/Scripts/` (Suíte de pós-instalação)
-  * Chaves SSH e GPG (`~/.ssh`)
-* **Destino:** Enviar automaticamente para `~/GoogleDrive_Pessoal/Backups_Workstation/` ou `/mnt/storage_930/Backups/`.
+### 🔹 A. Enabling UFW (System Firewall)
+* **What it is:** Enabling the native Linux firewall with controlled rules.
+* **Benefit:** Protects the machine against port scans on public/external Wi-Fi networks without blocking essential local development connections:
+  * Allow: Private local network, LocalSend (`53317`), KDE Connect (`1714:1764`), development ports (`3000`, `5173`, `8000`, `8080`).
+  * Block: All other unsolicited external incoming connections.
 
 ---
 
-## 📊 6. Tabela Resumo de Implementação
+## 🐳 4. Dev, Docker & Container Maintenance
 
-Todas as melhorias abaixo foram integradas de forma nativa e declarativa no módulo [`scripts/28_limpeza_otimizacao.sh`](../../scripts/28_limpeza_otimizacao.sh):
+### 🔹 B. On-Demand Activation of the Docker Daemon (`docker.socket`)
+* **What it is:** Configuring systemd to start the heavy Docker daemon only when the first `docker` or `docker compose` command is executed in the terminal.
+* **Benefit:** Saves up to 500MB of RAM and CPU cycles during system startup, making login even faster.
 
-| Melhoria Implementada | Status | Local da Configuração |
+### 🔹 C. Orphaned Image Cleanup Routine
+* **What it is:** Integrating a `docker system prune -f --volumes` command (with confirmation or verification) into the `22_limpeza_otimizacao.sh` script to prevent gigabytes of old layers and images from accumulating on the SSD.
+
+---
+
+## 💾 5. Configuration Backup Automation (Dotfiles & Automations)
+
+### 🔹 A. Scheduled Backup Script to Cloud / Storage HDD
+* **What it is:** A simple script run weekly via Systemd Timer to compress and send an encrypted snapshot of vital folders:
+  * `~/.config/espanso/` (STI automations and scripts)
+  * `~/.config/copyq/` (Clipboard history)
+  * `~/.config/kando/` (Radial menus)
+  * `~/Documentos/Scripts/` (Post-installation suite)
+  * SSH and GPG keys (`~/.ssh`)
+* **Destination:** Automatically send to `~/GoogleDrive_Pessoal/Backups_Workstation/` or `/mnt/storage_930/Backups/`.
+
+---
+
+## 📊 6. Implementation Summary Table
+
+All improvements below have been natively and declaratively integrated into the [`scripts/28_limpeza_otimizacao.sh`](../../scripts/28_limpeza_otimizacao.sh) module:
+
+| Implemented Improvement | Status | Configuration Location |
 | :--- | :---: | :--- |
-| **ZRAM (Compressão de Memória)** | ✅ Ativo | Pacote nativo do Pop!_OS (`zstd`, 16GB em RAM) |
-| **Limites de Inotify / File Watchers** | ✅ Integrado | `/etc/sysctl.d/99-dev-limits.conf` (`524288` watches, dirty ratios) |
-| **Docker Socket sob Demanda** | ✅ Integrado | `systemctl enable docker.socket` (daemon dorme até ser chamado) |
-| **Backup Automático de Dotfiles** | ✅ Integrado | `/usr/local/bin/backup-workstation` + `backup-workstation.timer` semanal |
-| **UFW (Firewall com Regras Dev)** | ✅ Integrado | UFW com portas locais liberadas (Jellyfin, KDE Connect, Dev 3000/5173/8080) |
-| **Otimização de Buffers PipeWire** | ✅ Integrado | `~/.config/pipewire/pipewire.conf.d/99-low-latency.conf` (quantum 512) |
+| **ZRAM (Memory Compression)** | ✅ Active | Native Pop!_OS package (`zstd`, 16GB in RAM) |
+| **Inotify / File Watcher Limits** | ✅ Integrated | `/etc/sysctl.d/99-dev-limits.conf` (`524288` watches, dirty ratios) |
+| **On-Demand Docker Socket** | ✅ Integrated | `systemctl enable docker.socket` (daemon sleeps until called) |
+| **Automatic Dotfiles Backup** | ✅ Integrated | `/usr/local/bin/backup-workstation` + weekly `backup-workstation.timer` |
+| **UFW (Firewall with Dev Rules)** | ✅ Integrated | UFW with local ports allowed (Jellyfin, KDE Connect, Dev 3000/5173/8080) |
+| **PipeWire Buffer Optimization** | ✅ Integrated | `~/.config/pipewire/pipewire.conf.d/99-low-latency.conf` (quantum 512) |

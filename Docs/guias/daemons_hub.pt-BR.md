@@ -1,3 +1,5 @@
+🌐 **Idioma / Language:** [English](daemons_hub.md) | **Português (PT-BR)**
+
 # Painel de Daemons & Patches no Workstation Hub
 
 <!-- doc-ref: workstation-hub/src/services/daemon_service.rs::DAEMON_CATALOG -->

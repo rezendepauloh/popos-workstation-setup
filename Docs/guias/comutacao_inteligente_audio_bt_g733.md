@@ -1,73 +1,75 @@
-# 🎧 Comutação Inteligente de Áudio — QCY H3S (Bluetooth) & Logitech G733 (HID++ 2.0)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](comutacao_inteligente_audio_bt_g733.pt-BR.md)
+
+# 🎧 Smart Audio Switching — QCY H3S (Bluetooth) & Logitech G733 (HID++ 2.0)
 
 <!-- doc-ref: scripts/daemons/bt-audio-switcher.py::parse_g733_adc_packet -->
 <!-- doc-ref: scripts/daemons/bt-audio-switcher.py::select_fallback_sink -->
 
-> Guia técnico do daemon [`scripts/daemons/bt-audio-switcher.py`](../../scripts/daemons/bt-audio-switcher.py), responsável por alternar automaticamente a saída de áudio padrão do **PipeWire/PulseAudio** entre headsets sem fio e as caixas de som internas no **Pop!_OS 24.04 LTS (COSMIC)**.
+> Technical guide for the [`scripts/daemons/bt-audio-switcher.py`](../../scripts/daemons/bt-audio-switcher.py) daemon, responsible for automatically switching the default **PipeWire/PulseAudio** audio output between wireless headsets and internal speakers on **Pop!_OS 24.04 LTS (COSMIC)**.
 
 ---
 
-## 🎯 1. Problema Resolvido
+## 🎯 1. Problem Solved
 
-No Linux com PipeWire/PulseAudio, dois cenários comuns exigem intervenção manual constante:
-1. **Headsets Bluetooth (ex.: QCY H3S):** ao conectar ou desconectar, os streams de áudio já em reprodução (navegador, jogos, chamadas) nem sempre migram automaticamente para o dispositivo correto ou retornam às caixas de som.
-2. **Headsets Wireless com Dongle USB (ex.: Logitech G733):** o receptor USB permanece conectado ao PC 100% do tempo, mantendo o *sink* ALSA (`Logitech_G733`) sempre "disponível" para o sistema operacional — mesmo quando o headset está fisicamente desligado. Como resultado, o áudio continua sendo enviado para um fone desligado até o usuário trocar manualmente.
-
----
-
-## ⚙️ 2. Como o Daemon Funciona
-
-O serviço de usuário (`bt-audio-switcher.service`) combina duas estratégias complementares em um único loop assíncrono (`GLib.MainLoop`):
-
-### A. Monitoramento Bluetooth via D-Bus (`BlueZ`)
-- Ouve sinais `PropertiesChanged` no barramento de sistema para o dispositivo configurado (`MAC_QCY_H3S` ou `BT_AUDIO_DEVICE_NAME`, padrão `QCY H3S`).
-- Ao detectar `Connected = True`, localiza o *sink* `bluez` correspondente via `pactl`, define-o como saída padrão (`set-default-sink`) e move todos os streams ativos (`move-sink-input`).
-
-### B. Detecção Real de Energia do Logitech G733 via HID++ 2.0
-- Localiza dinamicamente o dispositivo `/dev/hidraw*` do dongle Logitech (`VID 0x046D`, `PIDs 0x0AB5 / 0x0AFE`).
-- Consulta a feature HID++ 2.0 **`0x1F20` (ADC Measurement)** a cada 3 segundos (`G733_POLL_INTERVAL_SEC = 3`):
-  - **Tensão > 0 mV:** headset **ligado** → ativa automaticamente o *sink* do G733 e move os streams.
-  - **Tensão == 0 mV ou erro HID++ `0xFF` (`HW_ERROR`):** headset **desligado** → após debounce de 2 segundos (`G733_OFFLINE_DEBOUNCE_SEC = 2`), realiza o fallback inteligente.
-
-### C. Política de Prioridade e Fallback
-1. Ao **ligar/conectar** qualquer um dos headsets (QCY H3S ou G733), ele assume imediatamente como saída padrão.
-2. Ao **desligar/desconectar** um headset:
-   - Se o **outro headset** estiver ligado/conectado, o áudio migra para ele automaticamente.
-   - Caso contrário, o áudio retorna ao *sink* de fallback (caixas de som / áudio analógico interno `FALLBACK_AUDIO_SINK`, evitando selecionar outros headsets USB/BT por engano).
+On Linux with PipeWire/PulseAudio, two common scenarios require constant manual intervention:
+1. **Bluetooth Headsets (e.g., QCY H3S):** when connecting or disconnecting, currently playing audio streams (browser, games, calls) do not always migrate automatically to the right device or return to the speakers.
+2. **Wireless Headsets with USB Dongle (e.g., Logitech G733):** the USB receiver stays plugged into the PC 100% of the time, keeping the ALSA *sink* (`Logitech_G733`) permanently "available" to the operating system — even when the headset is physically powered off. As a result, audio keeps routing to a powered-off headset until the user switches it manually.
 
 ---
 
-## 🔧 3. Variáveis de Ambiente Suportadas
+## ⚙️ 2. How the Daemon Works
 
-O daemon respeita as seguintes variáveis (configuráveis via `.env` ou drop-in do `systemd --user`):
+The user service (`bt-audio-switcher.service`) combines two complementary strategies in a single asynchronous loop (`GLib.MainLoop`):
 
-| Variável | Padrão | Descrição |
+### A. Bluetooth Monitoring via D-Bus (`BlueZ`)
+- Listens for `PropertiesChanged` signals on the system bus for the configured device (`MAC_QCY_H3S` or `BT_AUDIO_DEVICE_NAME`, default `QCY H3S`).
+- Upon detecting `Connected = True`, locates the matching `bluez` *sink* via `pactl`, sets it as the default output (`set-default-sink`), and moves all active streams (`move-sink-input`).
+
+### B. Real Power Detection for Logitech G733 via HID++ 2.0
+- Dynamically locates the `/dev/hidraw*` device of the Logitech dongle (`VID 0x046D`, `PIDs 0x0AB5 / 0x0AFE`).
+- Queries HID++ 2.0 feature **`0x1F20` (ADC Measurement)** every 3 seconds (`G733_POLL_INTERVAL_SEC = 3`):
+  - **Voltage > 0 mV:** headset **powered on** → automatically activates the G733 *sink* and moves active streams.
+  - **Voltage == 0 mV or HID++ error `0xFF` (`HW_ERROR`):** headset **powered off** → after a 2-second debounce (`G733_OFFLINE_DEBOUNCE_SEC = 2`), performs smart fallback.
+
+### C. Priority and Fallback Policy
+1. When **powering on/connecting** either headset (QCY H3S or G733), it immediately becomes the default output.
+2. When **powering off/disconnecting** a headset:
+   - If the **other headset** is powered on/connected, audio migrates to it automatically.
+   - Otherwise, audio returns to the fallback *sink* (speakers / internal analog audio `FALLBACK_AUDIO_SINK`, avoiding accidentally selecting other USB/BT headsets).
+
+---
+
+## 🔧 3. Supported Environment Variables
+
+The daemon respects the following variables (configurable via `.env` or a `systemd --user` drop-in):
+
+| Variable | Default | Description |
 | :--- | :--- | :--- |
-| `MAC_QCY_H3S` | *(vazio)* | Endereço MAC Bluetooth do fone (ex.: `AA:BB:CC:DD:EE:FF`) para correspondência exata |
-| `BT_AUDIO_DEVICE_NAME` | `QCY H3S` | Nome do dispositivo Bluetooth usado caso o MAC não esteja definido |
-| `G733_SINK_TOKEN` | `Logitech_G733` | Substring para identificar o *sink* PipeWire/PulseAudio do G733 |
-| `FALLBACK_AUDIO_SINK` | `alsa_output.pci-0000_00_1f.3.analog-stereo` | *Sink* padrão das caixas de som quando nenhum headset estiver ativo |
+| `MAC_QCY_H3S` | *(empty)* | Bluetooth MAC address of the headset (e.g., `AA:BB:CC:DD:EE:FF`) for exact matching |
+| `BT_AUDIO_DEVICE_NAME` | `QCY H3S` | Bluetooth device name used if the MAC address is not set |
+| `G733_SINK_TOKEN` | `Logitech_G733` | Substring to identify the G733 PipeWire/PulseAudio *sink* |
+| `FALLBACK_AUDIO_SINK` | `alsa_output.pci-0000_00_1f.3.analog-stereo` | Default speaker *sink* when no headset is active |
 
 ---
 
-## 🛠️ 4. Gerenciamento & Diagnóstico
+## 🛠️ 4. Management & Diagnostics
 
 ```bash
-# Verificar status do serviço de usuário
+# Check user service status
 systemctl --user status bt-audio-switcher.service
 
-# Acompanhar logs de comutação em tempo real
+# Follow switching logs in real time
 journalctl --user -u bt-audio-switcher.service -f
 
-# Reiniciar o daemon após alterar variáveis ou regras udev
+# Restart the daemon after changing variables or udev rules
 systemctl --user restart bt-audio-switcher.service
 
-# Listar sinks ativos no PipeWire/PulseAudio
+# List active sinks in PipeWire/PulseAudio
 pactl list short sinks
 ```
 
-### Validação Automatizada
-A lógica de extração de MAC BlueZ, correspondência de *sinks*, seleção de fallback e decodificação de pacotes HID++ 2.0 ADC (`parse_g733_adc_packet`) é coberta pela suíte unitária em [`tests/unit/test_bt_audio_switcher.py`](../../tests/unit/test_bt_audio_switcher.py):
+### Automated Validation
+The BlueZ MAC extraction logic, *sink* matching, fallback selection, and HID++ 2.0 ADC packet decoding (`parse_g733_adc_packet`) are covered by the unit test suite in [`tests/unit/test_bt_audio_switcher.py`](../../tests/unit/test_bt_audio_switcher.py):
 
 ```bash
 ./setup_popos.sh --test

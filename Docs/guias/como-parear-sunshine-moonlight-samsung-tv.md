@@ -1,166 +1,168 @@
-# 🎮 Guia Completo: Pareamento Sunshine (Workstation) com Moonlight na Smart TV Samsung (Tizen OS)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](como-parear-sunshine-moonlight-samsung-tv.pt-BR.md)
 
-Este guia orienta a configuração do **Sunshine Game Streamer** na sua Workstation Pop!_OS e a instalação do cliente **Moonlight** na sua **Smart TV Samsung** (sistema Tizen OS 5.5+), permitindo jogar no conforto da sala com latência ultra-baixa via rede local.
+# 🎮 Complete Guide: Pairing Sunshine (Workstation) with Moonlight on Samsung Smart TV (Tizen OS)
+
+This guide walks through configuring **Sunshine Game Streamer** on your Pop!_OS Workstation and installing the **Moonlight** client on your **Samsung Smart TV** (Tizen OS 5.5+), allowing you to game from the comfort of your living room with ultra-low latency over the local network.
 
 ---
 
-## ⚠️ A Smart TV Samsung suporta instalação direta via Pen Drive?
+## ⚠️ Does Samsung Smart TV support direct installation via USB Flash Drive?
 
 > [!IMPORTANT]
-> **Diferente de sistemas Android TV (que instalam arquivos `.apk` direto do pen drive), as Smart TVs Samsung com Tizen OS não executam instaladores soltos de pendrive por padrão.**
+> **Unlike Android TV systems (which install `.apk` files directly from a USB drive), Samsung Smart TVs running Tizen OS do not run loose installers from a USB flash drive by default.**
 > 
-> As TVs Samsung exigem que o aplicativo esteja empacotado no formato Tizen Widget (`.wgt`), assinado digitalmente com certificado de desenvolvedor e enviado via rede através do **Smart Development Bridge (SDB)** com o **Developer Mode (Modo Desenvolvedor)** ativado na TV.
+> Samsung TVs require the application to be packaged in the Tizen Widget (`.wgt`) format, digitally signed with a developer certificate, and pushed over the network via **Smart Development Bridge (SDB)** with **Developer Mode** enabled on the TV.
 
-Para facilitar sua vida, existem **duas formas recomendadas e muito práticas** para instalar o [Moonlight Tizen](https://github.com/brightcraft/moonlight-tizen) na sua TV:
-1. **Método 1 (Mais Simples e Rápido):** Utilizar a ferramenta desktop [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest) (disponível para Linux, Windows e Android).
-2. **Método 2 (Sem instalar programas extras no PC, via Docker):** Utilizar o contêiner oficial do Moonlight Tizen com Docker e SDB direto no seu terminal.
-
----
-
-## 🛠️ Passo 1: Preparar a Smart TV Samsung (Ativar o Modo Desenvolvedor)
-
-Antes de qualquer método de instalação, você precisa ativar o modo de desenvolvedor na TV:
-
-1. Ligue a TV e certifique-se de que ela está conectada à **mesma rede local (Wi-Fi ou Cabo)** que sua Workstation Pop!_OS.
-2. No menu da TV, abra a aba **Apps (Aplicativos)**.
-3. No controle remoto, digite a sequência numérica: `1 2 3 4 5`.
-   *(Se o seu controle remoto não tem números físicos, aperte o botão `123` para abrir o teclado virtual na tela e digite `1 2 3 4 5`).*
-4. Uma janela pop-up chamada **Developer Mode** será exibida.
-5. Mude o interruptor para **ON**.
-6. No campo **Host PC IP**, digite o endereço IP local da sua Workstation Pop!_OS (para descobrir seu IP no Pop!_OS, execute `ip a` no terminal, ex: `192.168.1.50`).
-7. Clique em **OK**.
-8. **Reinicie a TV obrigatoriamente:** Mantenha pressionado o botão **Power** do controle remoto por cerca de 5 segundos até a TV desligar e aparecer a logo *"Smart TV Powered by Tizen"*.
-9. Ao abrir a loja de Apps novamente, você verá o aviso discreto `DEVELOP MODE` no topo.
-
-### Descobrir o IP da Smart TV:
-* Na TV, vá em **Configurações > Geral > Rede > Status da Rede > Configurações de IP**.
-* Anote o **Endereço IP da TV** (ex: `192.168.1.120`).
+To make your life easier, there are **two recommended and very practical ways** to install [Moonlight Tizen](https://github.com/brightcraft/moonlight-tizen) on your TV:
+1. **Method 1 (Simplest and Fastest):** Use the desktop tool [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest) (available for Linux, Windows, and Android).
+2. **Method 2 (Without installing extra programs on the PC, via Docker):** Use the official Moonlight Tizen container with Docker and SDB directly from your terminal.
 
 ---
 
-## 📦 Passo 2: Instalar o Moonlight na TV
+## 🛠️ Step 1: Prepare the Samsung Smart TV (Enable Developer Mode)
 
-### Opção A: Via Apps2Samsung (Método Principal & Recomendado)
+Before using either installation method, you must enable developer mode on the TV:
+
+1. Turn on the TV and make sure it is connected to the **same local network (Wi-Fi or Ethernet)** as your Pop!_OS Workstation.
+2. In the TV menu, open the **Apps** tab.
+3. On the remote control, enter the numeric sequence: `1 2 3 4 5`.
+   *(If your remote does not have physical number keys, press the `123` button to open the on-screen virtual keypad and enter `1 2 3 4 5`).*
+4. A pop-up window called **Developer Mode** will appear.
+5. Toggle the switch to **ON**.
+6. In the **Host PC IP** field, enter the local IP address of your Pop!_OS Workstation (to find your IP on Pop!_OS, run `ip a` in the terminal, e.g., `192.168.1.50`).
+7. Click **OK**.
+8. **You must reboot the TV:** Press and hold the **Power** button on the remote control for about 5 seconds until the TV turns off and the *"Smart TV Powered by Tizen"* logo appears.
+9. When you open the Apps store again, you will see a subtle `DEVELOP MODE` notice at the top.
+
+### Finding the Smart TV's IP:
+* On the TV, go to **Settings > General > Network > Network Status > IP Settings**.
+* Note the **TV IP Address** (e.g., `192.168.1.120`).
+
+---
+
+## 📦 Step 2: Install Moonlight on the TV
+
+### Option A: Via Apps2Samsung (Primary & Recommended Method)
 > [!TIP]
-> O utilitário **Apps2Samsung** agora é instalado automaticamente no seu Pop!_OS através do módulo `06_softwares_workflow.sh`. Você também pode abrir digitando `apps2samsung` no terminal ou buscando no menu do sistema.
+> The **Apps2Samsung** utility is now automatically installed on your Pop!_OS via the `06_softwares_workflow.sh` module. You can also launch it by typing `apps2samsung` in the terminal or searching for it in the system menu.
 
-1. Abra o **Apps2Samsung** no Pop!_OS (ou use o app no celular Android/Windows).
-2. O aplicativo detectará a Samsung TV conectada na sua rede local automaticamente.
-3. No campo de pacotes, selecione **Moonlight-Tizen** (ou selecione o arquivo `Moonlight.wgt` baixado).
-4. Clique em **Download & Install**.
-5. Em menos de 1 minuto, o aplicativo do **Moonlight** estará instalado e pronto na sua TV!
+1. Open **Apps2Samsung** on Pop!_OS (or use the app on Android/Windows).
+2. The application will automatically detect the Samsung TV connected to your local network.
+3. In the package field, select **Moonlight-Tizen** (or select the downloaded `Moonlight.wgt` file).
+4. Click **Download & Install**.
+5. In less than 1 minute, the **Moonlight** app will be installed and ready on your TV!
 
-### Opção B: Via Docker no Pop!_OS (Linha de Comando Direta)
-Se você já tem o Docker configurado no seu sistema:
+### Option B: Via Docker on Pop!_OS (Direct Command Line)
+If you already have Docker configured on your system:
 
-1. Baixe a imagem pré-compilada do Moonlight Tizen:
+1. Pull the prebuilt Moonlight Tizen image:
    ```bash
    docker pull ghcr.io/brightcraft/moonlight-tizen:master
    ```
-2. Inicie o container interativo:
+2. Start the interactive container:
    ```bash
    docker run -it --rm ghcr.io/brightcraft/moonlight-tizen:master
    ```
-3. Dentro do container, conecte-se à TV pelo IP dela:
+3. Inside the container, connect to the TV using its IP:
    ```bash
    sdb connect SEU_IP_DA_TV
    ```
-   *(Exemplo: `sdb connect 192.168.1.120`)*
-4. Confirme a conexão listando os dispositivos:
+   *(Example: `sdb connect 192.168.1.120`)*
+4. Confirm the connection by listing devices:
    ```bash
    sdb devices
    ```
-   *(Copie o ID da TV que aparece na última coluna, ex: `UE55AU7172UXXH`)*
-5. Instale o pacote na TV:
+   *(Copy the TV ID shown in the last column, e.g., `UE55AU7172UXXH`)*
+5. Install the package on the TV:
    ```bash
    tizen install -n Moonlight.wgt -t SEU_DEVICE_ID
    ```
-6. O Moonlight aparecerá automaticamente na lista de aplicativos da TV!
+6. Moonlight will automatically appear in the TV's app list!
 
 ---
 
-## 🔗 Passo 3: Configurar e Parear com o Sunshine na Workstation
+## 🔗 Step 3: Configure and Pair with Sunshine on the Workstation
 
-### 1. Acessar o Painel do Sunshine
-O Sunshine já roda como serviço de usuário em segundo plano no Pop!_OS.
+### 1. Access the Sunshine Web UI
+Sunshine already runs as a background user service on Pop!_OS.
 
-1. No navegador da Workstation, abra:
+1. In the Workstation browser, open:
    [https://localhost:47990](https://localhost:47990)
-   *(Aceite o aviso de certificado auto-assinado no navegador).*
-2. No primeiro acesso, crie um **Usuário e Senha de Administrador** para o Sunshine e faça o login.
+   *(Accept the self-signed certificate warning in the browser).*
+2. On first access, create an **Admin Username and Password** for Sunshine and log in.
 
-### 2. Parear com o Moonlight na TV
-1. Na sua Smart TV Samsung, abra o aplicativo **Moonlight**.
-2. O Moonlight fará uma varredura na rede e mostrará o ícone da sua Workstation Pop!_OS. Se não aparecer automaticamente, selecione **Add Host manually** e digite o IP da Workstation.
-3. Clique no ícone do computador. A TV exibirá um **código PIN de 4 dígitos** na tela (exemplo: `4821`).
-4. Volte à Workstation no navegador em [https://localhost:47990](https://localhost:47990):
-   - Vá na aba superior **PIN**.
-   - Digite o PIN de 4 dígitos exibido na TV.
-   - Clique em **Send**.
-5. Na TV, o ícone da Workstation mudará para **Conectado** (com cadeado aberto/verde).
-
----
-
-## 🎮 Passo 4: Jogar e Recomendações de Performance
-
-1. No Moonlight da TV, clique na sua máquina pareada. Você verá opções como **Desktop**, **Steam** ou os jogos cadastrados.
-2. **Controles Recomendados:**
-   - Pareie seu controle Bluetooth (DualSense, Xbox ou genérico) diretamente no Bluetooth da TV Samsung ou conecte via cabo USB na porta traseira da TV.
-   - Alternativamente, se a TV estiver próxima ao quarto/escritório, você pode manter o controle conectado direto no PC.
-3. **Ajustes de Qualidade no Moonlight (Configurações do The Freestyle / Smart TV):**
-   - **Resolução de Vídeo:** Configure para **1080p (1920x1080)** a **60 FPS** (o projetor Samsung The Freestyle SP-LSP3BLAXZA possui resolução óptica nativa Full HD 1080p).
-   - **Bitrate:** Comece entre **20 Mbps e 30 Mbps** para conexões via Wi-Fi 5GHz (evite 2.4GHz para não sofrer engasgos). Se conectado via cabo de rede na TV, utilize de 40 Mbps a 60 Mbps.
-   - **Codec de Vídeo:** Deixe em **Automático** ou force **H.264** / **HEVC**.
-
-4. **Monitores Ultrawide (21:9 / 32:9) vs. TV / Projetor (16:9):**
-   - Nosso monitor principal é um Ultrawide (3440x1440p / 21:9 ou 32:9). Se transmitir a tela crua para uma TV ou Projetor 16:9, a imagem ficará com barras pretas em cima e embaixo (efeito letterbox).
-   - O Sunshine foi configurado para alternar dinamicamente a resolução do monitor para **1920x1080 (16:9)** durante a transmissão de jogos/Steam Big Picture e restaurar automaticamente para **3440x1440** assim que você desconectar!
-   - Se quiser usar a área de trabalho sem distorção na TV, selecione a opção **Desktop 1080p (16:9 TV/Projetor)** no menu do Moonlight.
-
-5. **Firewall Liberado (UFW):** O módulo `22_limpeza_otimizacao.sh` já deixa abertas as portas do Sunshine e a comunicação local:
-   - `47984:47990/tcp` (Web UI e Handshake HTTPS)
-   - `48010/tcp` (RTSP Handshake - essencial para evitar o *error 73*)
-   - `47998:48010/udp` (Streaming de Vídeo, Áudio e Controle)
-   - Rede Local: Permissão liberada para a faixa `192.168.0.0/24`.
+### 2. Pair with Moonlight on the TV
+1. On your Samsung Smart TV, open the **Moonlight** app.
+2. Moonlight will scan the network and display your Pop!_OS Workstation icon. If it does not appear automatically, select **Add Host manually** and enter the Workstation's IP.
+3. Click the computer icon. The TV will display a **4-digit PIN code** on screen (example: `4821`).
+4. Return to the Workstation browser at [https://localhost:47990](https://localhost:47990):
+   - Go to the top **PIN** tab.
+   - Enter the 4-digit PIN displayed on the TV.
+   - Click **Send**.
+5. On the TV, the Workstation icon will change to **Connected** (with an open/green padlock).
 
 ---
 
-## 🛑 Como Encerrar o Streaming no Moonlight (Tizen OS)
+## 🎮 Step 4: Playing and Performance Recommendations
+
+1. In Moonlight on the TV, click your paired machine. You will see options such as **Desktop**, **Steam**, or registered games.
+2. **Recommended Controllers:**
+   - Pair your Bluetooth controller (DualSense, Xbox, or generic) directly to the Samsung TV's Bluetooth or connect via USB cable to the TV's rear port.
+   - Alternatively, if the TV is close to your bedroom/office, you can keep the controller connected directly to the PC.
+3. **Quality Settings in Moonlight (The Freestyle / Smart TV Settings):**
+   - **Video Resolution:** Set to **1080p (1920x1080)** at **60 FPS** (the Samsung The Freestyle SP-LSP3BLAXZA projector has a native Full HD 1080p optical resolution).
+   - **Bitrate:** Start between **20 Mbps and 30 Mbps** for 5GHz Wi-Fi connections (avoid 2.4GHz to prevent stuttering). If connected via Ethernet cable on the TV, use 40 Mbps to 60 Mbps.
+   - **Video Codec:** Leave on **Auto** or force **H.264** / **HEVC**.
+
+4. **Ultrawide Monitors (21:9 / 32:9) vs. TV / Projector (16:9):**
+   - Our primary monitor is an Ultrawide (3440x1440p / 21:9 or 32:9). Streaming the raw screen to a 16:9 TV or Projector will produce black bars at the top and bottom (letterbox effect).
+   - Sunshine has been configured to dynamically switch the monitor resolution to **1920x1080 (16:9)** during game/Steam Big Picture streaming and automatically restore **3440x1440** as soon as you disconnect!
+   - If you want to use the desktop without distortion on the TV, select the **Desktop 1080p (16:9 TV/Projetor)** option in the Moonlight menu.
+
+5. **Open Firewall Ports (UFW):** The `22_limpeza_otimizacao.sh` module already opens Sunshine ports and local network communication:
+   - `47984:47990/tcp` (Web UI and HTTPS Handshake)
+   - `48010/tcp` (RTSP Handshake - essential to avoid *error 73*)
+   - `47998:48010/udp` (Video, Audio, and Input Streaming)
+   - Local Network: Allowed for the `192.168.0.0/24` subnet.
+
+---
+
+## 🛑 How to End Streaming in Moonlight (Tizen OS)
 
 > [!IMPORTANT]
-> Se você simplesmente pressionar o botão **Home / Casinha** no controle remoto da TV/Projetor, o Tizen apenas minimiza o Moonlight em segundo plano. Com isso, **o Sunshine continua transmitindo** e a resolução do seu computador **não volta** para 3440x1440!
+> If you simply press the **Home** button on the TV/Projector remote, Tizen only minimizes Moonlight in the background. As a result, **Sunshine keeps streaming** and your computer's resolution **does not return** to 3440x1440!
 
-Para encerrar o stream de forma limpa (notificando o Sunshine para executar o `undo` e restaurar o Ultrawide):
+To end the stream cleanly (notifying Sunshine to run `undo` and restore Ultrawide):
 
-1. **Pelo Gamepad / Controle de Jogo (DualSense / Xbox / Genérico):**
-   - Segure simultaneamente: **`Select/Back` + `Start/Play` + `L1/LB` + `R1/RB`**.
-   - Esse atalho fecha imediatamente a sessão de transmissão e retorna ao menu de jogos do Moonlight.
-2. **Pelo Controle Remoto Samsung (The Freestyle / Smart TV):**
-   - **Controles com botões coloridos:** Pressione a **tecla Vermelha (A)** para encerrar o stream.
-   - **Controle compacto do The Freestyle (Smart Remote branco):**
-     - Pressione o botão **123 / Cor** (que abre o teclado numérico virtual / cores na tela).
-     - Selecione o botão **Vermelho (Red)** para terminar o stream.
-     - Ou pressione duas vezes o botão **Voltar / Return** para abrir o diálogo de confirmação de saída.
-3. **Pelo Teclado USB/Bluetooth (se conectado):**
-   - Pressione **`Ctrl` + `Alt` + `Shift` + `Q`**.
-4. **Pelo Menu do Steam Big Picture:**
-   - No menu do Steam Big Picture, vá no ícone de **Energia (Power)** e selecione **Sair do Big Picture** ou **Desconectar**.
+1. **Via Gamepad / Controller (DualSense / Xbox / Generic):**
+   - Hold simultaneously: **`Select/Back` + `Start/Play` + `L1/LB` + `R1/RB`**.
+   - This shortcut immediately closes the streaming session and returns to Moonlight's game menu.
+2. **Via Samsung Remote Control (The Freestyle / Smart TV):**
+   - **Remotes with colored buttons:** Press the **Red (A)** key to end the stream.
+   - **Compact The Freestyle remote (white Smart Remote):**
+     - Press the **123 / Color** button (which opens the on-screen virtual number/color keypad).
+     - Select the **Red** button to end the stream.
+     - Or double-press the **Return / Back** button to open the exit confirmation dialog.
+3. **Via USB/Bluetooth Keyboard (if connected):**
+   - Press **`Ctrl` + `Alt` + `Shift` + `Q`**.
+4. **Via Steam Big Picture Menu:**
+   - In the Steam Big Picture menu, go to the **Power** icon and select **Exit Big Picture** or **Disconnect**.
 
 ---
 
-## 🛠️ Resolução de Problemas Conhecidos
+## 🛠️ Known Troubleshooting
 
-### Erro "handshake RTSP failed (error 73)"
-- **Causa:** O cliente Moonlight no Tizen não conseguiu resposta na porta TCP `48010` (tempo limite de conexão / timeout do socket WASM).
-- **Solução:** Certifique-se de que a porta `48010/tcp` e a sub-rede local estão liberadas no firewall da Workstation com `sudo ufw allow 48010/tcp && sudo ufw allow from 192.168.0.0/24`.
+### "handshake RTSP failed (error 73)" error
+- **Cause:** The Moonlight client on Tizen did not receive a response on TCP port `48010` (connection timeout / WASM socket timeout).
+- **Solution:** Ensure TCP port `48010` and the local subnet are allowed in the Workstation firewall with `sudo ufw allow 48010/tcp && sudo ufw allow from 192.168.0.0/24`.
 
-### Meu computador ficou preso em 1080p após fechar o projetor
-- Isso ocorre se o app do Moonlight foi fechado pelo botão Home do projetor sem encerrar a sessão.
-- Para voltar manualmente ao Ultrawide no terminal do PC:
+### My computer got stuck at 1080p after closing the projector
+- This happens if the Moonlight app was closed using the projector's Home button without ending the session.
+- To manually return to Ultrawide in the PC terminal:
   ```bash
   cosmic-randr mode DP-1 3440 1440 --refresh 59.999
   ```
 
 ---
 
-Divirta-se jogando seus títulos da Steam, Heroic e emuladores direto na tela grande da sua Smart TV ou Projetor The Freestyle Samsung!
+Enjoy playing your Steam, Heroic, and emulator titles directly on the big screen of your Samsung Smart TV or The Freestyle Projector!

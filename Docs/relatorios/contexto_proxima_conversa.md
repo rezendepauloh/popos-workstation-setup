@@ -1,49 +1,51 @@
-# 📝 Contexto e Diretrizes para a Próxima Conversa
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](contexto_proxima_conversa.pt-BR.md)
 
-## 📌 1. Conquistas Recentes (Status: Concluído e Estável)
-1. **Reestruturação Arquitetural do Repositório**:
-   - `setup_popos_v2.sh` renomeado definitivamente para [`setup_popos.sh`](../../setup_popos.sh).
-   - `test_in_docker.sh` movido para [`tests/test_in_docker.sh`](../../tests/test_in_docker.sh).
-   - `mpms_ca.crt` movido para [`config/ssl/mpms_ca.crt`](../../config/ssl/mpms_ca.crt).
-   - `.setup_progress.log` movido para [`Logs/.setup_progress.log`](../../Logs/.setup_progress.log).
-   - `rclone.conf` movido para `config/rclone/rclone.conf`.
-   - Criado [`Docs/README.md`](../README.md) como portal centralizador de documentação e links.
-   - Atualizado e repaginado [`README.md`](../../README.md) com badges oficiais, tabela open source expandida e árvores de diretórios.
-   - Suíte de testes automatizados (`./setup_popos.sh --test`) com **100% de sucesso (22/22 testes passando)**.
-2. **Suíte ArtCraft como Padrão de Produtividade**:
-   - WordCraft, GridCraft e DeckCraft configurados como manipuladores MIME padrão em `~/.config/mimeapps.list` e `~/.config/cosmic-mimeapps.list`.
-3. **OneDrive Corporativo Integrado ao Nautilus & Indicador COSMIC**:
-   - Acesso nativo aos arquivos via SMB/GVFS sem dependência de janela da VM Windows.
-   - Indicador de status oficial na barra superior via daemon StatusNotifierItem [`scripts/daemons/onedrive-indicator.py`](../../scripts/daemons/onedrive-indicator.py).
-   - Permissões Flatpak ajustadas para anexar arquivos no ZapZap sem erro de arquivo vazio.
+# 📝 Context and Guidelines for the Next Conversation
+
+## 📌 1. Recent Achievements (Status: Completed and Stable)
+1. **Repository Architectural Restructuring**:
+   - `setup_popos_v2.sh` permanently renamed to [`setup_popos.sh`](../../setup_popos.sh).
+   - `test_in_docker.sh` moved to [`tests/test_in_docker.sh`](../../tests/test_in_docker.sh).
+   - `mpms_ca.crt` moved to [`config/ssl/mpms_ca.crt`](../../config/ssl/mpms_ca.crt).
+   - `.setup_progress.log` moved to [`Logs/.setup_progress.log`](../../Logs/.setup_progress.log).
+   - `rclone.conf` moved to `config/rclone/rclone.conf`.
+   - Created [`Docs/README.md`](../README.md) as the central documentation and links portal.
+   - Updated and revamped [`README.md`](../../README.md) with official badges, expanded open-source table, and directory trees.
+   - Automated test suite (`./setup_popos.sh --test`) at **100% success (22/22 tests passing)**.
+2. **ArtCraft Suite as Default Productivity Suite**:
+   - WordCraft, GridCraft, and DeckCraft configured as default MIME handlers in `~/.config/mimeapps.list` and `~/.config/cosmic-mimeapps.list`.
+3. **Corporate OneDrive Integrated into Nautilus & COSMIC Indicator**:
+   - Native file access via SMB/GVFS without depending on the Windows VM window.
+   - Official status indicator in the top bar via the StatusNotifierItem daemon [`scripts/daemons/onedrive-indicator.py`](../../scripts/daemons/onedrive-indicator.py).
+   - Flatpak permissions adjusted to attach files in ZapZap without empty-file errors.
 4. **WinApps & Windows 11 KVM**:
-   - AutoLogon configurado (login automático sem prompt de senha).
-   - Conexão RDP salva e configurada no Remmina.
+   - AutoLogon configured (automatic login without password prompt).
+   - RDP connection saved and configured in Remmina.
 
 ---
 
-## 🎯 2. Pauta Prioritária para a Próxima Sessão (Amanhã)
+## 🎯 2. Priority Agenda for the Next Session (Tomorrow)
 
-### 🎧 1. Automação de Áudio Inteligente (QCY H3S Bluetooth vs Caixas de Som)
-* **Objetivo:**
-  - Quando o fone Bluetooth **QCY H3S** for ligado/conectado, o sistema de som deve alternar automaticamente e imediatamente para ele como dispositivo de saída padrão (*Default Audio Sink*).
-  - Quando o **QCY H3S** for desligado/desconectado, o sistema de som deve retornar automaticamente para as caixas de som padrão (**Áudio interno Estéreo analógico** ou G733, conforme preferência).
-* **Stack Técnica Atual Identificada via `wpctl` / PipeWire / WirePlumber**:
-  - Servidor: **PipeWire 1.6.8** com gerenciador de sessão **WirePlumber 1.6.8**.
-  - Dispositivo Fone Bluetooth: `QCY H3S` (`bluez5`, MAC configurado via `MAC_QCY_H3S` no `.env`, nó sink `bluez_output.<MAC>.1`).
-  - Dispositivo Caixas de Som: `Áudio interno Estéreo analógico` (alsa sink node `alsa_output.pci-0000_00_1f.3.analog-stereo`).
-  - Outros sinks presentes: `G733 Gaming Headset`, `HDA NVidia HDMI`.
-* **Abordagem Planejada**:
-  - Implementar regra de prioridade ou política de comutação no WirePlumber (`~/.config/wireplumber/wireplumber.conf.d/` ou script udev/bluetoothd / `pipewire-pulse`) que conceda prioridade máxima automática a sinks Bluetooth conectados dinamicamente (`bluez_output.*`), garantindo fallback suave e determinístico para o áudio interno analógico ao desconectar.
+### 🎧 1. Smart Audio Automation (QCY H3S Bluetooth vs Speakers)
+* **Goal:**
+  - When the **QCY H3S** Bluetooth headphones are turned on/connected, the sound system must automatically and immediately switch to them as the default output device (*Default Audio Sink*).
+  - When the **QCY H3S** are turned off/disconnected, the sound system must automatically fall back to the default speakers (**Built-in Audio Analog Stereo** or G733, as preferred).
+* **Current Technical Stack Identified via `wpctl` / PipeWire / WirePlumber**:
+  - Server: **PipeWire 1.6.8** with **WirePlumber 1.6.8** session manager.
+  - Bluetooth Headphones Device: `QCY H3S` (`bluez5`, MAC configured via `MAC_QCY_H3S` in `.env`, sink node `bluez_output.<MAC>.1`).
+  - Speakers Device: `Áudio interno Estéreo analógico` (ALSA sink node `alsa_output.pci-0000_00_1f.3.analog-stereo`).
+  - Other sinks present: `G733 Gaming Headset`, `HDA NVidia HDMI`.
+* **Planned Approach**:
+  - Implement a priority rule or switching policy in WirePlumber (`~/.config/wireplumber/wireplumber.conf.d/` or udev/bluetoothd / `pipewire-pulse` script) that automatically grants maximum priority to dynamically connected Bluetooth sinks (`bluez_output.*`), ensuring a smooth and deterministic fallback to built-in analog audio upon disconnection.
 
 ---
 
-### 🐳 2. Atualização do Contêiner Docker do WinApps (`dockurr/windows`)
-* **Objetivo:**
-  - O Dozzle acusou que existe uma versão mais recente da imagem Docker `dockurr/windows`.
-  - Atualizar a imagem com segurança sem perder dados da VM Windows instalada (preservando o volume persistente do storage/KVM onde residem o Windows 11, o Office e o OneDrive configurados).
-* **Ações Técnicas**:
-  - Verificar a montagem de volumes do container `winapps-windows`.
-  - Fazer pull da imagem atualizada: `docker pull dockurr/windows:latest`.
-  - Recriar o container mantendo exatamente os mesmos mapeamentos de portas (`3389`, `8006`), volumes persistentes, variáveis de ambiente e flags KVM (`/dev/kvm`).
-  - Validar se o AutoLogon e a inicialização continuam 100% íntegros.
+### 🐳 2. WinApps Docker Container Update (`dockurr/windows`)
+* **Goal:**
+  - Dozzle reported that a newer version of the `dockurr/windows` Docker image is available.
+  - Safely update the image without losing data from the installed Windows VM (preserving the persistent storage/KVM volume where the configured Windows 11, Office, and OneDrive reside).
+* **Technical Actions**:
+  - Verify the volume mounts of the `winapps-windows` container.
+  - Pull the updated image: `docker pull dockurr/windows:latest`.
+  - Recreate the container keeping the exact same port mappings (`3389`, `8006`), persistent volumes, environment variables, and KVM flags (`/dev/kvm`).
+  - Validate that AutoLogon and startup remain 100% intact.

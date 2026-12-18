@@ -1,82 +1,84 @@
-# 🖱️ Issue Técnica: Desfoque / Borrão no Cursor ao Balançar Sobre Janelas GTK4 (Nautilus) no Wayland
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](issue_cursor_blurry_gtk4_wayland.pt-BR.md)
 
-## 📌 Contexto & Sintomas
+# 🖱️ Technical Issue: Blurry Cursor When Shaking Over GTK4 Windows (Nautilus) on Wayland
 
-* **Ambiente:** Pop!_OS 24.04 LTS com COSMIC Desktop (`cosmic-comp`) sob sessão Wayland nativa.
-* **Tema de Cursores:** `Bibata-Modern-Classic` (ou qualquer tema moderno com múltiplas resoluções HiDPI embutidas).
-* **Recurso:** *Shake to find cursor* (Balançar o mouse rapidamente para aumentar o tamanho do cursor e localizá-lo na tela).
-* **Comportamento Observado:**
-  * Sobre o papel de parede (desktop), painel superior ou dock do COSMIC, o cursor cresce de forma perfeitamente nítida e com bordas suaves (vetorizadas).
-  * Ao passar ou balançar o cursor sobre a janela do **Nautilus (Arquivos / GTK4)** ou outros clientes gráficos de terceiros, o cursor ampliado fica visivelmente borrado (*blurry*) e pixelado.
-  * Assim que o cursor sai da janela do Nautilus e volta para o desktop, ele recupera imediatamente sua nitidez total.
-* **Registro em Vídeo:** Documentado na gravação de teste em [`temp/Kooha-2026-10-22-09-43-01.mp4`](../temp/Kooha-2026-10-22-09-43-01.mp4).
+## 📌 Context & Symptoms
+
+* **Environment:** Pop!_OS 24.04 LTS with COSMIC Desktop (`cosmic-comp`) under a native Wayland session.
+* **Cursor Theme:** `Bibata-Modern-Classic` (or any modern theme with multiple embedded HiDPI resolutions).
+* **Feature:** *Shake to find cursor* (rapidly shaking the mouse to enlarge the cursor and locate it on screen).
+* **Observed Behavior:**
+  * Over the wallpaper (desktop), top panel, or COSMIC dock, the cursor scales up completely sharp with smooth (vector-like) edges.
+  * When hovering or shaking the cursor over the **Nautilus (Files / GTK4)** window or other third-party graphical clients, the enlarged cursor becomes visibly blurry and pixelated.
+  * As soon as the cursor leaves the Nautilus window and returns to the desktop, it immediately regains full sharpness.
+* **Video Recording:** Documented in the test recording at [`temp/Kooha-2026-10-22-09-43-01.mp4`](../temp/Kooha-2026-10-22-09-43-01.mp4).
 
 ---
 
-## 🔍 Causa Raiz Técnica: Server-Side vs. Client-Side Cursor no Wayland
+## 🔍 Technical Root Cause: Server-Side vs. Client-Side Cursor on Wayland
 
-A divergência visual ocorre pela coexistência de dois paradigmas de renderização de ponteiro no protocolo Wayland:
+The visual discrepancy occurs due to the coexistence of two pointer rendering paradigms in the Wayland protocol:
 
 ```mermaid
 graph TD
-    A[Movimento de Shake do Mouse] --> B{Onde o cursor está posicionado?}
-    B -->|Desktop / Painel / Dock| C[Server-Side Cursor: cosmic-comp]
-    B -->|Janela Nautilus / GTK4| D[Client-Side Cursor: libwayland / GTK4]
+    A[Mouse Shake Motion] --> B{Where is the cursor positioned?}
+    B -->|Desktop / Panel / Dock| C[Server-Side Cursor: cosmic-comp]
+    B -->|Nautilus / GTK4 Window| D[Client-Side Cursor: libwayland / GTK4]
     
-    C --> E[Compositor seleciona o bitmap de 64px / 96px do tema Bibata]
-    E --> F[Renderização Nítida e Cristalina]
+    C --> E[Compositor selects the 64px / 96px bitmap from the Bibata theme]
+    E --> F[Crisp and Crystal-Clear Rendering]
     
-    D --> G[Nautilus entrega micro-superfície fixa wl_surface de 24px]
-    G --> H[cosmic-comp é forçado a fazer upscale bilinear da imagem pequena]
-    H --> I[Resultado: Cursor Borrado / Pixelado]
+    D --> G[Nautilus provides a fixed 24px wl_surface micro-surface]
+    G --> H[cosmic-comp is forced to bilinearly upscale the small image]
+    H --> I[Result: Blurry / Pixelated Cursor]
 ```
 
-1. **Server-Side Cursor (Gerenciado pelo `cosmic-comp`):**
-   * Em superfícies do próprio compositor, o `cosmic-comp` tem acesso direto à tabela TOC do tema XCursor (`Bibata-Modern-Classic`), que contém 14 resoluções diferentes (`16, 20, 22, 24, 28, 32, 40, 48, 56, 64, 72, 80, 88, 96px`).
-   * Ao detectar o balanço, o compositor renderiza o cursor diretamente da camada de maior resolução (`96px`), mantendo fidelidade absoluta.
+1. **Server-Side Cursor (Managed by `cosmic-comp`):**
+   * On the compositor's own surfaces, `cosmic-comp` has direct access to the XCursor theme TOC table (`Bibata-Modern-Classic`), which contains 14 different resolutions (`16, 20, 22, 24, 28, 32, 40, 48, 56, 64, 72, 80, 88, 96px`).
+   * Upon detecting the shake, the compositor renders the cursor directly from the highest resolution layer (`96px`), maintaining absolute fidelity.
 
-2. **Client-Side Cursor (Legado do GTK4 / Libwayland):**
-   * No modelo Wayland clássico, aplicativos clientes são responsáveis por criar e fornecer uma `wl_surface` para o ponteiro do mouse quando este se encontra dentro de suas janelas.
-   * O Nautilus instancia a textura do cursor com o tamanho base padrão configurado (`24px`).
-   * O aplicativo cliente não sabe que o usuário está balançando o mouse para aumentá-lo. Quem sabe disso é apenas o compositor (`cosmic-comp`).
-   * Como o cliente não troca dinamicamente a sua `wl_surface` para uma textura maior, o compositor não tem outra escolha a não ser ampliar via software (interpolação bilinear) a textura de 24px existente, gerando o desfoque visual.
+2. **Client-Side Cursor (GTK4 / Libwayland Legacy):**
+   * In the classic Wayland model, client applications are responsible for creating and providing a `wl_surface` for the mouse pointer when it is inside their windows.
+   * Nautilus instantiates the cursor texture at the default configured base size (`24px`).
+   * The client application does not know that the user is shaking the mouse to enlarge it. Only the compositor (`cosmic-comp`) knows this.
+   * Because the client does not dynamically swap its `wl_surface` for a larger texture, the compositor has no choice but to upscale the existing 24px texture in software (bilinear interpolation), causing the visual blur.
 
 ---
 
-## 🌐 Rastreamento Upstream & Migração de Protocolo
+## 🌐 Upstream Tracking & Protocol Migration
 
-Esta limitação arquitetural já é conhecida pela comunidade Wayland e pelas equipes da System76 e GNOME:
+This architectural limitation is already well known to the Wayland community and the System76 and GNOME teams:
 
-### 1. Issues Oficiais para Acompanhamento
+### 1. Official Issues for Tracking
 * **System76 / COSMIC Desktop Compositor:**
   * [pop-os/cosmic-comp #789](https://github.com/pop-os/cosmic-comp/issues/789) — *Mouse cursor on scaled display / surface renders blurry on most windows*
   * [pop-os/cosmic-epoch #120](https://github.com/pop-os/cosmic-epoch/issues) — *Wayland cursor shape integration and fractional scaling roadmap*
 * **Wayland Protocols Upstream:**
   * [wayland/wayland-protocols `wp_cursor_shape_v1`](https://gitlab.freedesktop.org/wayland/wayland-protocols/-/merge_requests/181) — *Cursor Shape Protocol Specification*
 
-### 2. A Solução Definitiva: Adoção do `wp_cursor_shape_v1`
-* **Como funciona a nova especificação:**
-  * Com o novo protocolo `wp_cursor_shape_v1`, os clientes (Nautilus, navegadores, editores) **deixam de renderizar superfícies gráficas de cursor**.
-  * O aplicativo envia apenas uma mensagem semântica leve para o compositor, como: `wp_cursor_shape_device_v1.set_shape(default)` ou `set_shape(pointer)`.
-  * O compositor Wayland assume 100% da responsabilidade pelo desenho da textura em todas as telas, garantindo que o efeito de *shake to find*, escala fracionária e temas HiDPI fiquem uniformemente nítidos em qualquer aplicativo.
-* **Status Atual:**
-  * O `cosmic-comp` e o GTK4 já possuem código preliminar para o protocolo. À medida que as atualizações de pacotes do Pop!_OS 24.04 LTS amadurecerem o suporte nas bibliotecas do sistema, o desfoque desaparecerá automaticamente sem necessidade de alterações manuais.
+### 2. The Definitive Solution: Adoption of `wp_cursor_shape_v1`
+* **How the new specification works:**
+  * With the new `wp_cursor_shape_v1` protocol, clients (Nautilus, browsers, editors) **stop rendering graphical cursor surfaces**.
+  * The application sends only a lightweight semantic message to the compositor, such as: `wp_cursor_shape_device_v1.set_shape(default)` or `set_shape(pointer)`.
+  * The Wayland compositor takes 100% responsibility for drawing the texture on all screens, ensuring that *shake to find*, fractional scaling, and HiDPI themes remain uniformly sharp across every application.
+* **Current Status:**
+  * `cosmic-comp` and GTK4 already have preliminary code for the protocol. As Pop!_OS 24.04 LTS package updates mature support in system libraries, the blur will disappear automatically without requiring manual changes.
 
 ---
 
-## 🛠️ Configuração Aplicada no Workstation
+## 🛠️ Configuration Applied on the Workstation
 
-No setup do Pop!_OS, garantimos que todos os pré-requisitos ideais já estejam ativos:
+In the Pop!_OS setup, we ensure that all ideal prerequisites are already active:
 
-1. **Tema Bibata Modern Classic Multi-DPI:**
-   * Instalado em `~/.local/share/icons/Bibata-Modern-Classic` e provido no APT (`bibata-cursor-theme`).
-   * Suporte completo compilado para resoluções de `16px` a `96px`.
-2. **Declaração Global em Variáveis de Ambiente:**
+1. **Multi-DPI Bibata Modern Classic Theme:**
+   * Installed at `~/.local/share/icons/Bibata-Modern-Classic` and provided via APT (`bibata-cursor-theme`).
+   * Full compiled support for resolutions from `16px` to `96px`.
+2. **Global Environment Variable Declaration:**
    * `~/.config/environment.d/10-cursor.conf` (`XCURSOR_THEME="Bibata-Modern-Classic"`, `XCURSOR_SIZE="24"`).
-   * `~/.icons/default/index.theme` configurado com `Inherits=Bibata-Modern-Classic`.
-   * GSettings configurado com `org.gnome.desktop.interface cursor-theme 'Bibata-Modern-Classic'`.
-3. **Idempotência no Script Oficial:**
-   * Registrado e preservado em [`scripts/14_cosmic_theme_restore.sh`](../../scripts/14_cosmic_theme_restore.sh).
+   * `~/.icons/default/index.theme` configured with `Inherits=Bibata-Modern-Classic`.
+   * GSettings configured with `org.gnome.desktop.interface cursor-theme 'Bibata-Modern-Classic'`.
+3. **Idempotency in the Official Script:**
+   * Registered and preserved in [`scripts/14_cosmic_theme_restore.sh`](../../scripts/14_cosmic_theme_restore.sh).
 
 > [!NOTE]
-> **Recomendação Atual:** Manter o uso normal do sistema. O efeito de crescimento cumpre seu papel ergonômico de localização, e a nitidez em janelas client-side será gradualmente unificada com a evolução do protocolo `wp_cursor_shape_v1` nas atualizações automáticas do Pop!_OS.
+> **Current Recommendation:** Continue using the system normally. The enlargement effect fulfills its ergonomic locating purpose, and sharpness over client-side windows will be gradually unified as the `wp_cursor_shape_v1` protocol matures in automatic Pop!_OS updates.

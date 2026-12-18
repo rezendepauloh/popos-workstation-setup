@@ -1,3 +1,5 @@
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](issue_espanso_wayland_tray_cosmic.pt-BR.md)
+
 # Espanso Wayland Tray Icon & Phantom Window Issue (COSMIC Desktop / StatusNotifierItem)
 
 This report documents a UX issue on Wayland compositors (specifically System76 COSMIC Desktop / `cosmic-comp`), why it happens, and provides a lightweight workaround using a native `StatusNotifierItem` Python daemon.
@@ -163,5 +165,5 @@ WantedBy=default.target
 ## 4. Suggested Long-Term Solution for Espanso
 
 Rather than relying on wxWidgets' X11/XEmbed `TaskBarIcon` on Linux:
-- Consider implementing DBus **StatusNotifierItem (SNI)** via a pure Rust crate (such as `ksni` or `tray-icon`) when targetting `unix` under Wayland sessions.
+- Consider implementing DBus **StatusNotifierItem (SNI)** via a pure Rust crate (such as `ksni` or `tray-icon`) when targeting `unix` under Wayland sessions.
 - Automatically default to disabling the wxWidgets icon when `WAYLAND_DISPLAY` is detected.

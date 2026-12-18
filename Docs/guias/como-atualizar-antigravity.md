@@ -1,44 +1,45 @@
-# 🚀 Guia de Atualização do Google Antigravity IDE
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](como-atualizar-antigravity.pt-BR.md)
 
-Este guia explica como utilizar o utilitário [update_antigravity.sh](../../util/update-antigravity/update_antigravity.sh) para manter o **Google Antigravity IDE** atualizado em `/opt/antigravity`.
+# 🚀 Google Antigravity IDE Update Guide
 
----
-
-## 📋 O que o Script Faz
-
-1. **Verificação de Versão**:
-   - Lê a versão instalada em `/opt/antigravity/resources/app/package.json`.
-   - Consulta a API oficial de releases do Antigravity para obter a última versão estável.
-2. **Download e Extração**:
-   - Baixa o pacote oficial `.tar.gz` e extrai em `/opt/antigravity`.
-   - Ajusta as permissões do `chrome-sandbox` (`chown root:root` e `chmod 4755`).
-3. **Preservação de Customizações**:
-   - Mantém o wrapper Wayland em `/opt/antigravity/bin/antigravity-ide`.
-   - Reaplica o patch binário de cedilha e aspas (`' + c = ç`) no binário Electron (`/opt/antigravity/antigravity-ide`).
+This guide explains how to use the [update_antigravity.sh](../../util/update-antigravity/update_antigravity.sh) utility to keep **Google Antigravity IDE** up to date in `/opt/antigravity`.
 
 ---
 
-## 🚀 Como Executar
+## 📋 What the Script Does
 
-### 1. Verificar se há atualização disponível
+1. **Version Check**:
+   - Reads the installed version from `/opt/antigravity/resources/app/package.json`.
+   - Queries the official Antigravity releases API to obtain the latest stable version.
+2. **Download and Extraction**:
+   - Downloads the official `.tar.gz` package and extracts it to `/opt/antigravity`.
+   - Adjusts `chrome-sandbox` permissions (`chown root:root` and `chmod 4755`).
+3. **Preservation of Customizations**:
+   - Keeps the Wayland wrapper at `/opt/antigravity/bin/antigravity-ide`.
+   - Reapplies the cedilla and quotes binary patch (`' + c = ç`) to the Electron binary (`/opt/antigravity/antigravity-ide`).
+
+---
+
+## 🚀 How to Run
+
+### 1. Check if an update is available
 ```bash
 ./util/update-antigravity/update_antigravity.sh --check
 ```
 
-### 2. Atualizar para a última versão
+### 2. Update to the latest version
 ```bash
 ./util/update-antigravity/update_antigravity.sh
 ```
 
-### 3. Forçar reinstalação (mesmo na versão atual)
+### 3. Force reinstallation (even on the current version)
 ```bash
 ./util/update-antigravity/update_antigravity.sh --force
 ```
 
 ---
 
-## ⚠️ Observações
+## ⚠️ Notes
 
-- Após a atualização, **reinicie o Antigravity IDE** para carregar a nova versão.
-- O script utiliza `sudo` para extrair em `/opt/antigravity` e aplicar o patch binário.
-
+- After updating, **restart Antigravity IDE** to load the new version.
+- The script uses `sudo` to extract into `/opt/antigravity` and apply the binary patch.

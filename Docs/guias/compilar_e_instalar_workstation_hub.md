@@ -1,12 +1,14 @@
-# 🛠️ Guia: Como Compilar e Instalar o Workstation & Homelab Hub no Menu do Pop!_OS
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](compilar_e_instalar_workstation_hub.pt-BR.md)
 
-> Passo a passo oficial para compilar o aplicativo nativo **COSMIC Desktop (`libcosmic` / Rust)** localizado em [`workstation-hub/`](../../workstation-hub) e registrá-lo no **Menu Principal (App Library) e Dock do Pop!_OS 24.04 LTS**.
+# 🛠️ Guide: How to Build and Install Workstation & Homelab Hub in the Pop!_OS Menu
+
+> Official step-by-step guide to compile the native **COSMIC Desktop (`libcosmic` / Rust)** application located in [`workstation-hub/`](../../workstation-hub) and register it in the **Pop!_OS 24.04 LTS App Library and Dock**.
 
 ---
 
-## 📋 1. Pré-requisitos do Sistema
+## 📋 1. System Prerequisites
 
-Todas as dependências de compilação já são instaladas automaticamente pelo módulo [`scripts/04_pacotes_base_dev.sh`](../../scripts/04_pacotes_base_dev.sh). Caso esteja em uma máquina recém-instalada antes de rodar o setup completo, instale manualmente:
+All build dependencies are already installed automatically by the [`scripts/04_pacotes_base_dev.sh`](../../scripts/04_pacotes_base_dev.sh) module. If you are on a freshly installed machine before running the full setup, install them manually:
 
 ```bash
 sudo apt update
@@ -16,39 +18,39 @@ sudo apt install -y \
   libxkbcommon-dev libwayland-dev libfontconfig1-dev libfreetype-dev
 ```
 
-Verifique as versões disponíveis:
+Verify the available versions:
 
 ```bash
-rustc --version   # Requerido >= 1.93
+rustc --version   # Required >= 1.93
 cargo --version
 just --version
 ```
 
 ---
 
-## 🚀 2. Compilação & Instalação Rápida (Recomendado via `just`)
+## 🚀 2. Quick Build & Install (Recommended via `just`)
 
-Entre no diretório do aplicativo:
+Enter the application directory:
 
 ```bash
 cd ~/Documentos/DevProjects/Bash/popos-workstation-setup/workstation-hub
 ```
 
-### Opção A: Instalação Global (`/usr/local/bin`) + Atalho no Menu do Usuário
+### Option A: Global Installation (`/usr/local/bin`) + User Menu Shortcut
 
 ```bash
 just install
 ```
 
-O comando `just install` executa automaticamente:
-1. Compilação otimizada (`cargo build --release`).
-2. Instalação do binário em `/usr/local/bin/workstation-hub`.
-3. Instalação do metainfo AppStream em `/usr/local/share/metainfo/br.dev.rezendepauloh.WorkstationHub.metainfo.xml`.
-4. Instalação do atalho `.desktop` em `~/.local/share/applications/br.dev.rezendepauloh.WorkstationHub.desktop`.
-5. Instalação do ícone vetorial SVG em `~/.local/share/icons/hicolor/scalable/apps/br.dev.rezendepauloh.WorkstationHub.svg`.
-6. Atualização dos caches de desktop e ícones (`update-desktop-database` e `gtk-update-icon-cache`).
+The `just install` command automatically executes:
+1. Optimized build (`cargo build --release`).
+2. Installation of the binary to `/usr/local/bin/workstation-hub`.
+3. Installation of the AppStream metainfo to `/usr/local/share/metainfo/br.dev.rezendepauloh.WorkstationHub.metainfo.xml`.
+4. Installation of the `.desktop` shortcut to `~/.local/share/applications/br.dev.rezendepauloh.WorkstationHub.desktop`.
+5. Installation of the SVG vector icon to `~/.local/share/icons/hicolor/scalable/apps/br.dev.rezendepauloh.WorkstationHub.svg`.
+6. Desktop and icon cache updates (`update-desktop-database` and `gtk-update-icon-cache`).
 
-### Opção B: Instalação Exclusiva para o Usuário (`~/.local/bin`, sem `sudo`)
+### Option B: User-Only Installation (`~/.local/bin`, without `sudo`)
 
 ```bash
 just install-user
@@ -56,41 +58,41 @@ just install-user
 
 ---
 
-## 🧪 3. Comandos Úteis de Desenvolvimento & Testes
+## 🧪 3. Useful Development & Testing Commands
 
-| Comando | O que faz |
+| Command | What it does |
 | :--- | :--- |
-| `just check` | Valida tipos e compilação sem gerar binário final (`cargo check --all-targets`) |
-| `just test` | Executa todos os testes unitários e de integração em Rust (`cargo test`) |
-| `just build-debug` | Compila em modo debug (rápido durante alterações) |
-| `just build-release` | Compila binário otimizado em `target/release/workstation-hub` |
-| `just run` | Compila em release e abre a interface imediatamente |
-| `just uninstall` | Remove binário, `.desktop` e ícone instalados |
-| `just clean` | Limpa a pasta `target/` (libera espaço em disco) |
+| `just check` | Validates types and compilation without generating a final binary (`cargo check --all-targets`) |
+| `just test` | Runs all Rust unit and integration tests (`cargo test`) |
+| `just build-debug` | Compiles in debug mode (fast during edits) |
+| `just build-release` | Compiles optimized binary to `target/release/workstation-hub` |
+| `just run` | Compiles in release mode and launches the UI immediately |
+| `just uninstall` | Removes the installed binary, `.desktop` file, and icon |
+| `just clean` | Cleans the `target/` folder (frees disk space) |
 
 > [!NOTE]
-> **Tempo da 1ª compilação:** Na primeira execução de `cargo build --release` ou `just install`, o Cargo baixará o `libcosmic` do GitHub e compilará todas as crates gráficas (~3 a 6 minutos, ocupando ~1.5–2 GB em `workstation-hub/target/`). Compilações incrementais subsequentes levam apenas alguns segundos.
+> **First build time:** On the first run of `cargo build --release` or `just install`, Cargo will download `libcosmic` from GitHub and compile all graphics crates (~3 to 6 minutes, using ~1.5–2 GB in `workstation-hub/target/`). Subsequent incremental builds take only a few seconds.
 
 ---
 
-## 🖥️ 4. Verificando no Menu Principal do COSMIC
+## 🖥️ 4. Verifying in the COSMIC App Library
 
-1. Pressione a tecla `Super` (ou clique em **Aplicativos** na Dock).
-2. Pesquise por **Workstation & Homelab Hub** (ou abra a categoria **Utilitários** se o módulo [`scripts/15_cosmic_menu_dock.sh`](../../scripts/15_cosmic_menu_dock.sh) estiver aplicado).
-3. Para fixar na Dock: clique com o botão direito no ícone enquanto aberto (ou na App Library) e selecione **Fixar (Pin)**.
+1. Press the `Super` key (or click **Applications** on the Dock).
+2. Search for **Workstation & Homelab Hub** (or open the **Utilitários** category if the [`scripts/15_cosmic_menu_dock.sh`](../../scripts/15_cosmic_menu_dock.sh) module has been applied).
+3. To pin to the Dock: right-click the icon while open (or in the App Library) and select **Pin**.
 
 ---
 
-## 🔄 5. Atualizando Após Alterações no Repositório
+## 🔄 5. Updating After Repository Changes
 
-Sempre que puxar atualizações via `git pull` ou modificar o código em `workstation-hub/`:
+Whenever you pull updates via `git pull` or modify code in `workstation-hub/`:
 
 ```bash
 cd ~/Documentos/DevProjects/Bash/popos-workstation-setup/workstation-hub
 just test && just install
 ```
 
-E valide também a suíte global do repositório na raiz:
+And also validate the repository's global test suite at the root:
 
 ```bash
 cd ~/Documentos/DevProjects/Bash/popos-workstation-setup

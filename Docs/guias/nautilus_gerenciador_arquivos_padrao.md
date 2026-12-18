@@ -1,58 +1,60 @@
-# 📁 Guia de Configuração: Nautilus (GNOME Files) como Gerenciador de Arquivos Padrão
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](nautilus_gerenciador_arquivos_padrao.pt-BR.md)
 
-Este documento descreve as razões técnicas, os scripts integrados e os comandos necessários para definir o **Nautilus (GNOME Files)** como o gerenciador de arquivos padrão no **Pop!_OS 24.04 (Ambiente COSMIC Desktop)**, substituindo o `COSMIC Files` (`com.system76.CosmicFiles`).
+# 📁 Configuration Guide: Nautilus (GNOME Files) as Default File Manager
 
----
-
-## 📌 Motivação da Troca
-
-O `COSMIC Files` ainda está em desenvolvimento ativo e pode apresentar instabilidades no uso diário:
-- Falhas/crashes intermitentes ao navegar em diretórios com grande volume de arquivos.
-- Limitações na integração com compartilhamentos de rede remotos (Samba/SMB, SSHFS, WebDAV, Google Drive).
-- Comportamentos inesperados em drag-and-drop com softwares legados ou Flatpaks.
-
-O **Nautilus**, em conjunto com os backends do `gvfs` (`gvfs-backends`), oferece máxima estabilidade, suporte maduro a montagens de rede, integração sólida com o tema visual do sistema e excelente desempenho.
+This document describes the technical reasons, integrated scripts, and commands required to set **Nautilus (GNOME Files)** as the default file manager on **Pop!_OS 24.04 (COSMIC Desktop Environment)**, replacing `COSMIC Files` (`com.system76.CosmicFiles`).
 
 ---
 
-## 🚀 Como Funciona a Integração nos Scripts
+## 📌 Motivation for the Switch
 
-A substituição foi incorporada nos seguintes módulos do projeto:
+`COSMIC Files` is still under active development and can exhibit instabilities in daily use:
+- Intermittent crashes when browsing directories with a large volume of files.
+- Limitations in integrating with remote network shares (Samba/SMB, SSHFS, WebDAV, Google Drive).
+- Unexpected drag-and-drop behavior with legacy software or Flatpaks.
+
+**Nautilus**, together with `gvfs` backends (`gvfs-backends`), offers maximum stability, mature network mount support, solid integration with the system's visual theme, and excellent performance.
+
+---
+
+## 🚀 How Integration Works in the Scripts
+
+The replacement was incorporated into the following project modules:
 
 1. **`scripts/04_pacotes_base_dev.sh`**:
-   - Adicionados os pacotes essenciais `nautilus` e `gvfs-backends` no `apt install`.
+   - Added the essential `nautilus` and `gvfs-backends` packages to `apt install`.
 2. **`scripts/09_onlyoffice_padrao.sh`**:
-   - Associa o MIME type `inode/directory` diretamente ao `org.gnome.Nautilus.desktop` via:
+   - Associates the `inode/directory` MIME type directly with `org.gnome.Nautilus.desktop` via:
      - `xdg-mime default org.gnome.Nautilus.desktop inode/directory`
      - `gio mime inode/directory org.gnome.Nautilus.desktop`
-     - Gravação persistente nas seções `[Default Applications]` de `~/.config/mimeapps.list` e `~/.config/cosmic-mimeapps.list`.
+     - Persistent writing to the `[Default Applications]` sections of `~/.config/mimeapps.list` and `~/.config/cosmic-mimeapps.list`.
 3. **`scripts/14_cosmic_theme_restore.sh`**:
-   - Registra `org.gnome.Nautilus` e `org.gnome.NautilusDialog` nas exceções de tiling do COSMIC (`tiling_exception_custom`), garantindo que janelas de arquivos abram de forma flutuante e suave.
+   - Registers `org.gnome.Nautilus` and `org.gnome.NautilusDialog` in COSMIC tiling exceptions (`tiling_exception_custom`), ensuring file windows open smoothly in floating mode.
 4. **`scripts/15_cosmic_menu_dock.sh`**:
-   - Substitui `com.system76.CosmicFiles` por `org.gnome.Nautilus` na Dock do COSMIC (`favorites`).
-   - Remove o Nautilus da pasta genérica de utilitários para que fique acessível como aplicativo principal no menu e na barra de favoritos.
+   - Replaces `com.system76.CosmicFiles` with `org.gnome.Nautilus` in the COSMIC Dock (`favorites`).
+   - Removes Nautilus from the generic utilities folder so it remains accessible as a primary application in the menu and favorites bar.
 
 ---
 
-## 🛠️ Comandos Manuais para Execução Imediata
+## 🛠️ Manual Commands for Immediate Execution
 
-Caso queira aplicar ou redefinir o Nautilus manualmente sem rodar todo o setup:
+If you want to apply or reset Nautilus manually without running the full setup:
 
-### 1. Instalar os pacotes
+### 1. Install the packages
 ```bash
 sudo apt update && sudo apt install -y nautilus gvfs-backends
 ```
 
-### 2. Definir como Gerenciador Padrão (MIME inode/directory)
+### 2. Set as Default File Manager (MIME inode/directory)
 ```bash
-# Define via XDG MIME
+# Set via XDG MIME
 xdg-mime default org.gnome.Nautilus.desktop inode/directory
 
-# Define via GIO (GNOME/GLib)
+# Set via GIO (GNOME/GLib)
 gio mime inode/directory org.gnome.Nautilus.desktop
 ```
 
-### 3. Fixar na Dock do COSMIC e atualizar menus
+### 3. Pin to the COSMIC Dock and refresh menus
 ```bash
 python3 -c "
 import os, re
@@ -69,22 +71,22 @@ if os.path.exists(fav_path):
         f.write(data)
 "
 
-# Recarrega o painel e a biblioteca de apps do COSMIC
+# Reload COSMIC panel and app library
 pkill -f cosmic-panel 2>/dev/null || true
 pkill -f cosmic-app-library 2>/dev/null || true
 ```
 
-### 4. Verificar se a associação está ativa
+### 4. Verify that the association is active
 ```bash
 xdg-mime query default inode/directory
-# Deve retornar: org.gnome.Nautilus.desktop
+# Should return: org.gnome.Nautilus.desktop
 ```
 
 ---
 
-## 🔍 Testando
-Abra qualquer diretório via terminal:
+## 🔍 Testing
+Open any directory via terminal:
 ```bash
 xdg-open ~
 ```
-O diretório Home deverá abrir imediatamente no **Nautilus**.
+The Home directory should open immediately in **Nautilus**.

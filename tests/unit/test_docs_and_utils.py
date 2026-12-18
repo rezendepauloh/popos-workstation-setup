@@ -14,6 +14,7 @@ import glob
 import importlib.util
 import os
 import re
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
@@ -28,7 +29,7 @@ SAMSUNG_REMOTE_PATH = os.path.join(
     UTIL_DIR, "remote-devices", "samsung_tv_remote.py"
 )
 
-_MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 
 
 def _load_module(name, path):
@@ -55,27 +56,43 @@ class TestDocsAndUtils(unittest.TestCase):
     """Valida integridade da documentação (Docs as Code) e utilitários standalone."""
 
     def test_01_all_docs_guides_and_issues_indexed_in_readmes(self):
-        """Todo .md em Docs/{guias,issues,planejamento,relatorios}/ deve estar indexado em Docs/README.md e README.md."""
+        """Todo .md e .pt-BR.md em Docs/{guias,issues,planejamento,relatorios}/ deve estar indexado nos READMEs."""
         with open(os.path.join(ROOT_DIR, "README.md"), "r", encoding="utf-8") as f:
-            root_readme = f.read()
+            root_readme_en = f.read()
+        with open(os.path.join(ROOT_DIR, "README.pt-BR.md"), "r", encoding="utf-8") as f:
+            root_readme_pt = f.read()
         with open(os.path.join(DOCS_DIR, "README.md"), "r", encoding="utf-8") as f:
-            docs_readme = f.read()
+            docs_readme_en = f.read()
+        with open(os.path.join(DOCS_DIR, "README.pt-BR.md"), "r", encoding="utf-8") as f:
+            docs_readme_pt = f.read()
 
         for subdir in ("guias", "issues", "planejamento", "relatorios"):
             md_files = sorted(glob.glob(os.path.join(DOCS_DIR, subdir, "*.md")))
             self.assertGreater(len(md_files), 0, f"Nenhum .md encontrado em Docs/{subdir}/")
             for filepath in md_files:
                 fname = os.path.basename(filepath)
-                self.assertIn(
-                    fname,
-                    docs_readme,
-                    f"Documento Docs/{subdir}/{fname} não está indexado em Docs/README.md",
-                )
-                self.assertIn(
-                    fname,
-                    root_readme,
-                    f"Documento Docs/{subdir}/{fname} não está indexado no README.md raiz",
-                )
+                if fname.endswith(".pt-BR.md"):
+                    en_fname = fname[: -len(".pt-BR.md")] + ".md"
+                    self.assertIn(
+                        fname,
+                        docs_readme_pt,
+                        f"Documento Docs/{subdir}/{fname} não está indexado em Docs/README.pt-BR.md",
+                    )
+                    self.assertTrue(
+                        fname in root_readme_pt or en_fname in root_readme_pt,
+                        f"Documento Docs/{subdir}/{fname} não está indexado no README.pt-BR.md raiz",
+                    )
+                else:
+                    self.assertIn(
+                        fname,
+                        docs_readme_en,
+                        f"Documento Docs/{subdir}/{fname} não está indexado em Docs/README.md",
+                    )
+                    self.assertIn(
+                        fname,
+                        root_readme_en,
+                        f"Documento Docs/{subdir}/{fname} não está indexado no README.md raiz",
+                    )
 
     def test_02_samsung_tv_remote_validators_and_env_loader(self):
         """samsung_tv_remote.py deve validar IP/MAC corretamente e ignorar symlinks no load_env."""
@@ -177,9 +194,10 @@ class TestDocsAndUtils(unittest.TestCase):
                 )
 
     def test_06_no_broken_relative_markdown_links(self):
-        """Links Markdown relativos em README.md, AGENTS.md e Docs/**/*.md devem apontar para alvos existentes."""
+        """Links Markdown relativos e imagens em README.md, README.pt-BR.md, AGENTS.md e Docs/**/*.md devem existir."""
         md_files = [
             os.path.join(ROOT_DIR, "README.md"),
+            os.path.join(ROOT_DIR, "README.pt-BR.md"),
             os.path.join(ROOT_DIR, "AGENTS.md"),
         ] + sorted(glob.glob(os.path.join(DOCS_DIR, "**", "*.md"), recursive=True))
 
@@ -335,6 +353,23 @@ class TestDocsAndUtils(unittest.TestCase):
             missing,
             [],
             f"Flags CLI do setup_popos.sh não documentadas no README.md: {missing}",
+        )
+
+    def test_11_bilingual_docs_i18n_script_passes(self):
+        """scripts/docs/check-docs-i18n.sh deve existir, ser executável e aprovar 100% dos pares EN/PT-BR."""
+        script_path = os.path.join(SCRIPTS_DIR, "docs", "check-docs-i18n.sh")
+        self.assertTrue(os.path.isfile(script_path), "Script scripts/docs/check-docs-i18n.sh ausente.")
+        self.assertTrue(os.access(script_path, os.X_OK), "Script scripts/docs/check-docs-i18n.sh sem permissão +x.")
+        res = subprocess.run(
+            [script_path],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Falha em scripts/docs/check-docs-i18n.sh:\n{res.stdout}\n{res.stderr}",
         )
 
 

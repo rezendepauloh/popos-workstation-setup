@@ -1,97 +1,99 @@
-# 📚 Documentação Técnica — Pop!_OS 24.04 LTS (COSMIC) Workstation Setup
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](README.pt-BR.md)
 
-> Bem-vindo à central unificada de engenharia, arquitetura, diagnósticos e manuais práticos da workstation **Pop!_OS 24.04 LTS**.  
-> Este repositório de documentação centraliza todas as decisões técnicas, soluções para particularidades do **COSMIC Desktop (`cosmic-comp` / Wayland nativo)**, integrações de hardware, workflows de produtividade e relatórios de issues upstream.
+# 📚 Technical Documentation — Pop!_OS 24.04 LTS (COSMIC) Workstation Setup
+
+> Welcome to the unified engineering, architecture, diagnostics, and practical manuals hub for the **Pop!_OS 24.04 LTS** workstation.  
+> This documentation repository centralizes all technical decisions, solutions for **COSMIC Desktop (`cosmic-comp` / native Wayland)** quirks, hardware integrations, productivity workflows, and upstream issue reports.
 
 ---
 
-## 🗂️ Estrutura e Mapa de Navegação
+## 🗂️ Structure and Navigation Map
 
 ```text
 Docs/
-├── README.md                                         # Este índice central unificado
+├── README.md                                         # This unified central index
 │
-├── 📖 guias/                                         # Manuais operacionais e tutoriais práticos
-│   ├── onedrive_winapps_mpms_guia.md                 # OneDrive corporativo nativo (SMB/GVFS) & indicador oficial
-│   ├── otimizacao_debloat_winapps_vm.md              # Debloat do Windows 11 KVM (dockurr/windows) & AutoLogon
-│   ├── smartcard_safenet_etoken_remmina.md           # Certificado A3 SafeNet eToken (PKCS#11) & redirecionamento Remmina
-│   ├── indicadores_bandeja_rclone_cosmic.md          # Indicadores StatusNotifierItem (Google Drive, OneDrive Pessoal, MEGA)
-│   ├── comutacao_inteligente_audio_bt_g733.md        # Comutação automática de áudio (QCY H3S Bluetooth & Logitech G733 HID++)
-│   ├── como-parear-sunshine-moonlight-samsung-tv.md  # Streaming de jogos ultrawide para Smart TV Samsung Tizen
-│   ├── nautilus_gerenciador_arquivos_padrao.md       # Referência histórica do Nautilus (mantido como fallback)
-│   ├── texplorer_gerenciador_arquivos_padrao.md      # TExplorer (Rust/GPUI) como gerenciador padrão no COSMIC + patches Wayland/SMB
-│   ├── tema_escuro_botoes_vlc.md                     # Tema escuro e correção de botões no VLC via Qt Style Sheets
-│   ├── como-fazer-backup-android.md                  # Backup automatizado de celular Android via ADB de alta velocidade
-│   ├── como-atualizar-containers-docker.md           # Atualização automatizada de containers Docker (Compose & Standalone)
-│   ├── como-atualizar-antigravity.md                 # Atualização do Google Antigravity IDE com patch de cedilha/Wayland
-│   ├── sincronizacao_backups_homelab.md              # Timer systemd diário para sincronização de backups do Homelab (umbrelOS)
-│   ├── gravacao_de_tela_cosmic_kooha.md              # Gravação de tela nativa Wayland via Kooha e atalhos Kando
-│   ├── compilar_e_instalar_workstation_hub.md        # Compilação Rust/libcosmic e registro no menu do Pop!_OS
-│   ├── workstation_homelab_hub_gui.md                # Arquitetura da GUI nativa (módulos, util, testes, Homelab e .env)
-│   ├── controle_remoto_dispositivos_rede.md          # Controle remoto Windows 11, Android (ADB/scrcpy), Samsung e HA/Alexa
-│   ├── diagnostico_gerenciamento_smart_tvs.md        # Diagnóstico, apps e sideload para Samsung Tizen & SEMP Google TV
-│   └── guia_testes_automatizados.md                  # Suíte de testes automatizados (Python, Docker sandbox e Rust)
+├── 📖 guias/                                         # Operational manuals and practical tutorials
+│   ├── onedrive_winapps_mpms_guia.md                 # Native corporate OneDrive (SMB/GVFS) & official indicator
+│   ├── otimizacao_debloat_winapps_vm.md              # Windows 11 KVM (dockurr/windows) debloat & AutoLogon
+│   ├── smartcard_safenet_etoken_remmina.md           # A3 SafeNet eToken certificate (PKCS#11) & Remmina redirection
+│   ├── indicadores_bandeja_rclone_cosmic.md          # StatusNotifierItem indicators (Google Drive, Personal OneDrive, MEGA)
+│   ├── comutacao_inteligente_audio_bt_g733.md        # Automatic audio switching (QCY H3S Bluetooth & Logitech G733 HID++)
+│   ├── como-parear-sunshine-moonlight-samsung-tv.md  # Ultrawide game streaming to Samsung Tizen Smart TV
+│   ├── nautilus_gerenciador_arquivos_padrao.md       # Historical reference for Nautilus (kept as fallback)
+│   ├── texplorer_gerenciador_arquivos_padrao.md      # TExplorer (Rust/GPUI) as default file manager on COSMIC + Wayland/SMB patches
+│   ├── tema_escuro_botoes_vlc.md                     # Dark theme and button fix in VLC via Qt Style Sheets
+│   ├── como-fazer-backup-android.md                  # High-speed automated Android phone backup via ADB
+│   ├── como-atualizar-containers-docker.md           # Automated Docker container updates (Compose & Standalone)
+│   ├── como-atualizar-antigravity.md                 # Google Antigravity IDE update with cedilla/Wayland patch
+│   ├── sincronizacao_backups_homelab.md              # Daily systemd timer for Homelab (umbrelOS) backup sync
+│   ├── gravacao_de_tela_cosmic_kooha.md              # Native Wayland screen recording via Kooha and Kando shortcuts
+│   ├── compilar_e_instalar_workstation_hub.md        # Rust/libcosmic build and Pop!_OS menu registration
+│   ├── workstation_homelab_hub_gui.md                # Native GUI architecture (modules, util, tests, Homelab, and .env)
+│   ├── daemons_hub.md                                # Daemons & Patches panel in Workstation Hub
+│   ├── controle_remoto_dispositivos_rede.md          # Remote control for Windows 11, Android (ADB/scrcpy), Samsung, and HA/Alexa
+│   ├── diagnostico_gerenciamento_smart_tvs.md        # Diagnostics, apps, and sideloading for Samsung Tizen & SEMP Google TV
+│   └── guia_testes_automatizados.md                  # Automated test suite (Python, Docker sandbox, and Rust)
 │
-├── 🚨 issues/                                        # Diagnósticos aprofundados, bugs upstream & soluções
-│   ├── issue_chromium_electron_cedilha_wayland.md    # Cedilha ('+c = ç) e aspas no Electron Wayland via patch binário
-│   ├── issue_alt_codes_numpad_wayland.md             # Emulação de Alt Codes do Windows no Numpad (evdev/uinput)
-│   ├── issue_cosmic_numlock_boot.md                  # NumLock permanente no boot e sincronização de LED físico
-│   ├── issue_opentabletdriver_wacom_bluetooth.md     # Driver de kernel wacom.ko, Bluetooth e modo canhoto 180°
-│   ├── issue_espanso_wayland_tray_cosmic.md          # Tray StatusNotifierItem nativo para Espanso no painel COSMIC
-│   ├── issue_edf_espanso_kando_cosmic.md             # Formulários gráficos interativos (GTK3) com injeção de foco
-│   ├── issue_antigravity_dock_cosmic_launch.md       # AppArmor unprivileged userns & inicialização da IDE Antigravity
-│   ├── issue_cosmic_files_fuse_freeze.md             # Prevenção de travamentos FUSE no Rclone e mitigação no cosmic-files
-│   ├── issue_cursor_blurry_gtk4_wayland.md           # Resolução de cursor borrado em apps GTK4 sob Wayland fracionário
-│   └── issue_windows11_home_rdp_bloqueado.md         # Porta RDP 3389 bloqueada no Windows 11 Home (uso de SSH / RustDesk)
+├── 🚨 issues/                                        # Deep diagnostics, upstream bugs & solutions
+│   ├── issue_chromium_electron_cedilha_wayland.md    # Cedilla ('+c = ç) and quotes in Electron Wayland via binary patch
+│   ├── issue_alt_codes_numpad_wayland.md             # Windows Alt Codes emulation on Numpad (evdev/uinput)
+│   ├── issue_cosmic_numlock_boot.md                  # Permanent NumLock at boot and physical LED sync
+│   ├── issue_opentabletdriver_wacom_bluetooth.md     # wacom.ko kernel driver, Bluetooth, and 180° left-handed mode
+│   ├── issue_espanso_wayland_tray_cosmic.md          # Native StatusNotifierItem tray for Espanso in COSMIC panel
+│   ├── issue_edf_espanso_kando_cosmic.md             # Interactive graphical forms (GTK3) with focus injection
+│   ├── issue_antigravity_dock_cosmic_launch.md       # AppArmor unprivileged userns & Antigravity IDE launch
+│   ├── issue_cosmic_files_fuse_freeze.md             # Preventing FUSE freezes in Rclone and cosmic-files mitigation
+│   ├── issue_cursor_blurry_gtk4_wayland.md           # Fixing blurry cursor in GTK4 apps under fractional Wayland
+│   └── issue_windows11_home_rdp_bloqueado.md         # Blocked RDP port 3389 on Windows 11 Home (using SSH / RustDesk)
 │
-├── 📋 relatorios/                                    # Linha do tempo, auditorias de segurança e checkpoints
-│   ├── auditoria_seguranca_workstation.md            # Dossiê completo de auditoria de segurança (SAST & Hardening)
-│   └── contexto_proxima_conversa.md                  # Resumo do estado operacional, decisões e histórico recente
+├── 📋 relatorios/                                    # Timeline, security audits, and checkpoints
+│   ├── auditoria_seguranca_workstation.md            # Complete security audit dossier (SAST & Hardening)
+│   └── contexto_proxima_conversa.md                  # Operational state summary, decisions, and recent history
 │
-└── 🗺️ planejamento/                                 # Roadmaps técnicos e melhorias futuras
-    └── melhorias_futuras_workstation.md              # Backlog de otimizações e novas funcionalidades
+└── 🗺️ planejamento/                                 # Technical roadmaps and future improvements
+    └── melhorias_futuras_workstation.md              # Backlog of optimizations and new features
 ```
 
 ---
 
-## 🚀 Acessos Rápidos por Categoria
+## 🚀 Quick Access by Category
 
-### 1. 💼 Trabalho Remoto, Office & Produtividade
-* **OneDrive Corporativo sem abrir VM:** [Guia de Integração do OneDrive MPMS](guias/onedrive_winapps_mpms_guia.md)
-* **Debloat e Otimização do Windows 11 KVM:** [Manual de Debloat e AutoLogon do WinApps](guias/otimizacao_debloat_winapps_vm.md)
-* **Smartcard A3 SafeNet eToken (PKCS#11 & Remmina):** [Configuração de Certificado Digital A3](guias/smartcard_safenet_etoken_remmina.md)
-* **TExplorer como Gerenciador Padrão (com fallback Nautilus):** [Instalação Patcheada, Handlers XDG e COSMIC](guias/texplorer_gerenciador_arquivos_padrao.md)
-* **Nautilus (Fallback):** [Referência Histórica de Configuração](guias/nautilus_gerenciador_arquivos_padrao.md)
+### 1. 💼 Remote Work, Office & Productivity
+* **Corporate OneDrive without opening a VM:** [MPMS OneDrive Integration Guide](guias/onedrive_winapps_mpms_guia.md)
+* **Windows 11 KVM Debloat & Optimization:** [WinApps Debloat & AutoLogon Manual](guias/otimizacao_debloat_winapps_vm.md)
+* **A3 SafeNet eToken Smartcard (PKCS#11 & Remmina):** [A3 Digital Certificate Configuration](guias/smartcard_safenet_etoken_remmina.md)
+* **TExplorer as Default File Manager (with Nautilus fallback):** [Patched Installation, XDG Handlers, and COSMIC](guias/texplorer_gerenciador_arquivos_padrao.md)
+* **Nautilus (Fallback):** [Historical Configuration Reference](guias/nautilus_gerenciador_arquivos_padrao.md)
 
-### 2. ⌨️ Teclado, Wayland & Ergonomia
-* **Cedilha e Aspas nos Apps Electron (Antigravity/VS Code/Chrome):** [Diagnóstico & Patch Binário de ui::CharacterComposer](issues/issue_chromium_electron_cedilha_wayland.md)
-* **Alt Codes Clássicos do Windows (º, ª, §, °, ™):** [Daemon Evdev/Uinput alt-numpad](issues/issue_alt_codes_numpad_wayland.md)
-* **NumLock Ativo no Boot & Sincronização do Teclado:** [Configuração XKB e Helper Evdev](issues/issue_cosmic_numlock_boot.md)
+### 2. ⌨️ Keyboard, Wayland & Ergonomics
+* **Cedilla and Quotes in Electron Apps (Antigravity/VS Code/Chrome):** [Diagnostics & `ui::CharacterComposer` Binary Patch](issues/issue_chromium_electron_cedilha_wayland.md)
+* **Classic Windows Alt Codes (º, ª, §, °, ™):** [Evdev/Uinput `alt-numpad` Daemon](issues/issue_alt_codes_numpad_wayland.md)
+* **Active NumLock at Boot & Keyboard Sync:** [XKB Configuration and Evdev Helper](issues/issue_cosmic_numlock_boot.md)
 
-### 3. 🎨 Hardware & Periféricos Especializados
-* **Comutação Inteligente de Áudio (QCY H3S & Logitech G733):** [Daemon BlueZ D-Bus + HID++ 2.0](guias/comutacao_inteligente_audio_bt_g733.md)
-* **Mesa Digitalizadora Wacom Intuos Pro S (Canhoto 180°):** [Driver Nativo do Kernel vs OpenTabletDriver](issues/issue_opentabletdriver_wacom_bluetooth.md)
-* **Streaming Ultrawide para TV Samsung (Moonlight Tizen):** [Pareamento e Resoluções Sunshine](guias/como-parear-sunshine-moonlight-samsung-tv.md)
-* **Backup Completo de Celular Android:** [Script ADB de Extração e Restauração](guias/como-fazer-backup-android.md)
+### 3. 🎨 Specialized Hardware & Peripherals
+* **Smart Audio Switching (QCY H3S & Logitech G733):** [BlueZ D-Bus + HID++ 2.0 Daemon](guias/comutacao_inteligente_audio_bt_g733.md)
+* **Wacom Intuos Pro S Pen Tablet (Left-Handed 180°):** [Native Kernel Driver vs OpenTabletDriver](issues/issue_opentabletdriver_wacom_bluetooth.md)
+* **Ultrawide Streaming to Samsung TV (Moonlight Tizen):** [Sunshine Pairing and Resolutions](guias/como-parear-sunshine-moonlight-samsung-tv.md)
+* **Full Android Phone Backup:** [ADB Extraction and Restoration Script](guias/como-fazer-backup-android.md)
 
-### 4. ⚡ Automações, Daemons & Testes no COSMIC Desktop
-* **Indicadores de Bandeja Rclone (Google Drive, OneDrive Pessoal, MEGA):** [Daemon Unificado StatusNotifierItem](guias/indicadores_bandeja_rclone_cosmic.md)
-* **Ícone na Bandeja do Painel COSMIC para Espanso:** [Daemon StatusNotifierItem em Python](issues/issue_espanso_wayland_tray_cosmic.md)
-* **Formulários Dinâmicos de Snippets (EDF):** [Runner GTK3 com Injeção de Foco](issues/issue_edf_espanso_kando_cosmic.md)
-* **Aceleração e Sandboxing do Google Antigravity:** [Perfil AppArmor e Flags Wayland](issues/issue_antigravity_dock_cosmic_launch.md)
-* **Gravação de Vídeo e Áudio em Alta Performance:** [Workflow Kooha & Kando](guias/gravacao_de_tela_cosmic_kooha.md)
-* **Interface Escura do VLC Media Player:** [Customização QSS Completa](guias/tema_escuro_botoes_vlc.md)
-* **Atualização de Containers Docker:** [Script Automatizado (Compose & Standalone)](guias/como-atualizar-containers-docker.md)
-* **Atualização do Google Antigravity IDE:** [Script Oficial com Patch de Cedilha & Wayland](guias/como-atualizar-antigravity.md)
-* **Sincronização de Backups do Homelab (umbrelOS):** [Timer Systemd Diário de Baixo Impacto](guias/sincronizacao_backups_homelab.md)
-* **Workstation & Homelab Hub (GUI Nativa COSMIC):** [Arquitetura da Interface](guias/workstation_homelab_hub_gui.md) · [Como Compilar & Instalar no Menu](guias/compilar_e_instalar_workstation_hub.md)
-* **Controle Remoto de Dispositivos na Rede:** [Windows 11, Android Wi-Fi/scrcpy, Samsung Tizen & Alexa](guias/controle_remoto_dispositivos_rede.md)
-* **Diagnóstico & Gerenciamento de Smart TVs (CLI + Hub):** [Samsung Tizen (SDB/API) & SEMP Google TV (Cast/ADB)](guias/diagnostico_gerenciamento_smart_tvs.md)
-* **Suíte de Testes Automatizados:** [Unitários, Integração, Docker Sandbox & Rust](guias/guia_testes_automatizados.md)
+### 4. ⚡ Automations, Daemons & Tests on COSMIC Desktop
+* **Rclone Tray Indicators (Google Drive, Personal OneDrive, MEGA):** [Unified StatusNotifierItem Daemon](guias/indicadores_bandeja_rclone_cosmic.md)
+* **COSMIC Panel Tray Icon for Espanso:** [Python StatusNotifierItem Daemon](issues/issue_espanso_wayland_tray_cosmic.md)
+* **Dynamic Snippet Forms (EDF):** [GTK3 Runner with Focus Injection](issues/issue_edf_espanso_kando_cosmic.md)
+* **Google Antigravity Acceleration and Sandboxing:** [AppArmor Profile and Wayland Flags](issues/issue_antigravity_dock_cosmic_launch.md)
+* **High-Performance Video and Audio Recording:** [Kooha & Kando Workflow](guias/gravacao_de_tela_cosmic_kooha.md)
+* **VLC Media Player Dark Interface:** [Complete QSS Customization](guias/tema_escuro_botoes_vlc.md)
+* **Docker Container Updates:** [Automated Script (Compose & Standalone)](guias/como-atualizar-containers-docker.md)
+* **Google Antigravity IDE Updates:** [Official Script with Cedilla & Wayland Patch](guias/como-atualizar-antigravity.md)
+* **Homelab Backup Synchronization (umbrelOS):** [Low-Impact Daily Systemd Timer](guias/sincronizacao_backups_homelab.md)
+* **Workstation & Homelab Hub (Native COSMIC GUI):** [Interface Architecture](guias/workstation_homelab_hub_gui.md) · [How to Build & Install in Menu](guias/compilar_e_instalar_workstation_hub.md) · [Daemons & Patches Panel](guias/daemons_hub.md)
+* **Remote Control of Network Devices:** [Windows 11, Android Wi-Fi/scrcpy, Samsung Tizen & Alexa](guias/controle_remoto_dispositivos_rede.md)
+* **Smart TV Diagnostics & Management (CLI + Hub):** [Samsung Tizen (SDB/API) & SEMP Google TV (Cast/ADB)](guias/diagnostico_gerenciamento_smart_tvs.md)
+* **Automated Test Suite:** [Unit, Integration, Docker Sandbox & Rust](guias/guia_testes_automatizados.md)
 
 ---
 
-## 🛡️ Diretrizes de Engenharia e Princípios Canônicos
-Antes de realizar qualquer intervenção em código, criação de novos scripts ou alteração de configurações do sistema operacional, consulte obrigatoriamente:
-👉 **[`AGENTS.md`](../AGENTS.md)** (Idempotência, execução de contexto `root` vs `$REAL_USER`, preservação de configurações e suíte de testes obrigatória).
-
+## 🛡️ Engineering Guidelines and Canonical Principles
+Before making any code changes, creating new scripts, or modifying operating system configurations, always consult:
+👉 **[`AGENTS.md`](../AGENTS.md)** (Idempotency, `root` vs `$REAL_USER` execution context, configuration preservation, and mandatory test suite).

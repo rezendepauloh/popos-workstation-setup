@@ -1,105 +1,108 @@
-# 🔢 Solução Definitiva: Alt Codes (Windows Numpad Codes) sob Wayland (COSMIC Desktop)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](issue_alt_codes_numpad_wayland.pt-BR.md)
 
-## 📌 1. Visão Geral e Contexto
-No ecossistema Windows, a memória muscular de digitação depende intensamente do uso do **Alt Code** com o teclado numérico físico (Numpad): mantendo a tecla <kbd>Alt</kbd> (Esquerdo) pressionada enquanto se digita uma sequência numérica no teclado numérico e soltando o <kbd>Alt</kbd> para que o símbolo surja na tela.
+# 🔢 Definitive Solution: Alt Codes (Windows Numpad Codes) under Wayland (COSMIC Desktop)
 
-No Linux/Wayland (especialmente no compositor COSMIC Desktop do Pop!_OS 24.04), esse mecanismo não existe nativamente:
-1. O Linux tradicionalmente adota o atalho <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> seguido do código hexadecimal e <kbd>Enter</kbd>, o que é moroso e não reproduz a experiência física.
-2. Em aplicações como Chromium, VS Code, Google Antigravity IDE, OnlyOffice e navegadores sob Wayland puro, interceptações puras de XCompose ou xkb não resolvem eventos de liberação de modificador (*Alt keyup*).
+## 📌 1. Overview and Context
+In the Windows ecosystem, typing muscle memory relies heavily on **Alt Codes** with the physical numeric keypad (Numpad): holding down the <kbd>Alt</kbd> (Left) key while typing a numeric sequence on the numpad and releasing <kbd>Alt</kbd> so the symbol appears on screen.
+
+On Linux/Wayland (especially on the COSMIC Desktop compositor in Pop!_OS 24.04), this mechanism does not exist natively:
+1. Linux traditionally uses the <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> shortcut followed by the hexadecimal code and <kbd>Enter</kbd>, which is slow and does not reproduce the physical experience.
+2. In applications such as Chromium, VS Code, Google Antigravity IDE, OnlyOffice, and browsers under pure Wayland, pure XCompose or xkb interceptions do not handle modifier release events (*Alt keyup*).
 
 ---
 
-## 🛠️ 2. Arquitetura da Solução: `alt-numpad-daemon.py`
+## 🛠️ 2. Solution Architecture: `alt-numpad-daemon.py`
 
-A solução implementada adota o modelo de mais baixo nível e máxima confiabilidade sob o Linux: **Kernel Event Device (`evdev`) + Dispositivo Virtual (`uinput`)**.
+The implemented solution adopts the lowest-level and most reliable model on Linux: **Kernel Event Device (`evdev`) + Virtual Device (`uinput`)**.
 
-### Fluxo de Execução:
+### Execution Flow:
 ```text
-[ Teclado Físico (CX 2.4G / Redragon Horus Pro) ]
+[ Physical Keyboard (CX 2.4G / Redragon Horus Pro) ]
                      │
                      ▼ (evdev grab)
           [ alt-numpad-daemon.py ]
                      │
        ┌─────────────┴─────────────┐
        ▼                           ▼
-[ Alt pressionado? ]         [ Tecla Comum? ]
+[ Alt pressed? ]             [ Regular Key? ]
        │                           │
-  Sim  │                           │
-       ├─► Digita Numpad (KP0..9)  └─► Repasse 1:1 imediato
-       │   - Suprime dígito na tela    para o UInput virtual
-       │   - Acumula no buffer
+  Yes  │                           │
+       ├─► Type Numpad (KP0..9)    └─► Immediate 1:1 passthrough
+       │   - Suppresses digit on       to virtual UInput
+       │     screen
+       │   - Accumulates in buffer
        │
-       └─► Solta Alt (KEY_UP)
-           - Decodifica o código (CP850 / CP1252 / Unicode)
-           - Emite atômico via UInput (Ctrl+Shift+U + hex + Enter)
+       └─► Release Alt (KEY_UP)
+           - Decodes the code (CP850 / CP1252 / Unicode)
+           - Emits atomically via UInput (Ctrl+Shift+U + hex + Enter)
                      │
                      ▼
-[ Qualquer Aplicação: Google Antigravity, VS Code, Terminal, Navegadores ]
+[ Any Application: Google Antigravity, VS Code, Terminal, Browsers ]
 ```
 
-### Características Técnicas:
-1. **Pass-through Transparente de Atalhos do Sistema:**
-   - Se o usuário pressionar <kbd>Alt</kbd> e depois qualquer tecla diferente do numpad (como <kbd>Tab</kbd>, <kbd>F4</kbd>, <kbd>Enter</kbd> ou letras), o daemon detecta imediatamente que se trata de um atalho do sistema/aplicação, cancela a captura do numpad e repassa o <kbd>Alt</kbd> e as demais teclas sem nenhum delay percebido.
-2. **Compatibilidade Ampla de Códigos (OEM e ANSI):**
-   - **Com zero à esquerda (Windows ANSI / CP1252):**
-     - <kbd>Alt</kbd> + `0167` ➔ **`§`** (Parágrafo / Seção)
-     - <kbd>Alt</kbd> + `0176` ➔ **`°`** (Símbolo de Grau)
-     - <kbd>Alt</kbd> + `0186` ➔ **`º`** (Ordinal Masculino)
-     - <kbd>Alt</kbd> + `0170` ➔ **`ª`** (Ordinal Feminino)
+### Technical Characteristics:
+1. **Transparent System Shortcut Pass-through:**
+   - If the user presses <kbd>Alt</kbd> followed by any non-numpad key (such as <kbd>Tab</kbd>, <kbd>F4</kbd>, <kbd>Enter</kbd>, or letters), the daemon immediately detects that it is a system/application shortcut, cancels numpad capture, and forwards <kbd>Alt</kbd> and the other keys with no perceived delay.
+2. **Broad Code Compatibility (OEM and ANSI):**
+   - **With leading zero (Windows ANSI / CP1252):**
+     - <kbd>Alt</kbd> + `0167` ➔ **`§`** (Section sign)
+     - <kbd>Alt</kbd> + `0176` ➔ **`°`** (Degree symbol)
+     - <kbd>Alt</kbd> + `0186` ➔ **`º`** (Masculine ordinal)
+     - <kbd>Alt</kbd> + `0170` ➔ **`ª`** (Feminine ordinal)
      - <kbd>Alt</kbd> + `0153` ➔ **`™`** (Trademark)
      - <kbd>Alt</kbd> + `0169` ➔ **`©`** (Copyright)
-     - <kbd>Alt</kbd> + `0174` ➔ **`®`** (Marca Registrada)
-     - <kbd>Alt</kbd> + `0151` ➔ **`—`** (Travessão / Em-dash)
+     - <kbd>Alt</kbd> + `0174` ➔ **`®`** (Registered trademark)
+     - <kbd>Alt</kbd> + `0151` ➔ **`—`** (Em-dash)
      - <kbd>Alt</kbd> + `0150` ➔ **`–`** (En-dash)
      - <kbd>Alt</kbd> + `0149` ➔ **`•`** (Bullet Point)
-   - **Setas Clássicas e Símbolos de Interface (CP437):**
-     - <kbd>Alt</kbd> + `24` ➔ **`↑`** *(Seta para cima)*
-     - <kbd>Alt</kbd> + `25` ➔ **`↓`** *(Seta para baixo)*
-     - <kbd>Alt</kbd> + `26` ➔ **`→`** *(Seta para a direita)*
-     - <kbd>Alt</kbd> + `27` ➔ **`←`** *(Seta para a esquerda)*
-     - <kbd>Alt</kbd> + `16` ➔ **`►`** *(Triângulo direita)*
-     - <kbd>Alt</kbd> + `17` ➔ **`◄`** *(Triângulo esquerda)*
-     - <kbd>Alt</kbd> + `30` ➔ **`▲`** *(Triângulo cima)*
-     - <kbd>Alt</kbd> + `31` ➔ **`▼`** *(Triângulo baixo)*
-   - **Setas Triangulares Modernas (`⭡ ⭢ ⭣ ⭠` - U+2B60..2B63):**
-     - Atalhos mnemônicos diretos pelo teclado numérico (<kbd>8</kbd>=Cima, <kbd>6</kbd>=Direita, <kbd>2</kbd>=Baixo, <kbd>4</kbd>=Esquerda):
+   - **Classic Arrows and UI Symbols (CP437):**
+     - <kbd>Alt</kbd> + `24` ➔ **`↑`** *(Up arrow)*
+     - <kbd>Alt</kbd> + `25` ➔ **`↓`** *(Down arrow)*
+     - <kbd>Alt</kbd> + `26` ➔ **`→`** *(Right arrow)*
+     - <kbd>Alt</kbd> + `27` ➔ **`←`** *(Left arrow)*
+     - <kbd>Alt</kbd> + `16` ➔ **`►`** *(Right triangle)*
+     - <kbd>Alt</kbd> + `17` ➔ **`◄`** *(Left triangle)*
+     - <kbd>Alt</kbd> + `30` ➔ **`▲`** *(Up triangle)*
+     - <kbd>Alt</kbd> + `31` ➔ **`▼`** *(Down triangle)*
+   - **Modern Triangular Arrows (`⭡ ⭢ ⭣ ⭠` - U+2B60..2B63):**
+     - Direct mnemonic shortcuts via the numeric keypad (<kbd>8</kbd>=Up, <kbd>6</kbd>=Right, <kbd>2</kbd>=Down, <kbd>4</kbd>=Left):
        - <kbd>Alt</kbd> + `88` ➔ **`⭡`**
        - <kbd>Alt</kbd> + `66` ➔ **`⭢`**
        - <kbd>Alt</kbd> + `22` ➔ **`⭣`**
        - <kbd>Alt</kbd> + `44` ➔ **`⭠`**
-     - Também acessíveis pelos seus códigos decimais Unicode completos (`11105`, `11106`, `11107`, `11104`).
-   - **Sem zero à esquerda (Windows OEM / CP850):**
+     - Also accessible via their full Unicode decimal codes (`11105`, `11106`, `11107`, `11104`).
+   - **Without leading zero (Windows OEM / CP850):**
      - <kbd>Alt</kbd> + `167` ➔ **`º`**
      - <kbd>Alt</kbd> + `166` ➔ **`ª`**
-     - Qualquer código numérico padrão OEM / ASCII estendido.
+     - Any standard OEM / extended ASCII numeric code.
 
 ---
 
-## 📂 3. Arquivos e Estrutura do Sistema
+## 📂 3. Files and System Structure
 
-| Arquivo | Finalidade |
+| File | Purpose |
 | :--- | :--- |
-| `scripts/daemons/alt-numpad-daemon.py` | Código-fonte do daemon de captura e injeção via evdev/uinput. |
-| `~/.local/bin/alt-numpad-daemon.py` | Binário executável do usuário em produção. |
-| `config/systemd/user/alt-numpad.service` | Modelo da unidade systemd de usuário. |
-| `~/.config/systemd/user/alt-numpad.service` | Serviço systemd ativo no escopo do usuário. |
-| `scripts/02_teclado_cedilha_numlock.sh` | Script de provisionamento idempotente que instala e ativa o serviço. |
+| `scripts/daemons/alt-numpad-daemon.py` | Source code of the capture and injection daemon via evdev/uinput. |
+| `~/.local/bin/alt-numpad-daemon.py` | Production user executable binary. |
+| `config/systemd/user/alt-numpad.service` | User systemd unit template. |
+| `~/.config/systemd/user/alt-numpad.service` | Active systemd service in user scope. |
+| `scripts/02_teclado_cedilha_numlock.sh` | Idempotent provisioning script that installs and enables the service. |
 
 ---
 
-## 🚀 4. Comandos de Gerenciamento & Verificação
+## 🚀 4. Management & Verification Commands
 
-### Verificar status do serviço:
+### Check service status:
 ```bash
 systemctl --user status alt-numpad.service
 ```
 
-### Visualizar logs em tempo real:
+### View live logs:
 ```bash
 journalctl --user -u alt-numpad.service -f
 ```
 
-### Reiniciar o serviço:
+### Restart the service:
 ```bash
 systemctl --user restart alt-numpad.service
 ```

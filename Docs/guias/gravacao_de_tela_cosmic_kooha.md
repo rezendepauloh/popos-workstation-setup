@@ -1,57 +1,59 @@
-# Gravação de Tela no Pop!_OS COSMIC Desktop (Kooha)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](gravacao_de_tela_cosmic_kooha.pt-BR.md)
 
-Este documento detalha o funcionamento, configuração e atalhos da ferramenta de gravação de tela integrada à nossa workstation Pop!_OS 24.04 (COSMIC Desktop / Wayland).
+# Screen Recording on Pop!_OS COSMIC Desktop (Kooha)
 
----
-
-## 1. Contexto: Gravação de Tela no COSMIC Desktop
-
-No COSMIC Desktop em Wayland, o utilitário nativo de captura (`cosmic-screenshot`) é voltado exclusivamente para fotos estáticas (print screen). Para gravação contínua de tela e vídeo com qualidade e suporte aos protocolos modernos de Wayland (XDG Desktop Portal / PipeWire), utilizamos o **Kooha** (`io.github.seadve.Kooha`).
-
-### Vantagens do Kooha:
-- **Formato Nativo .MP4 (H.264):** Gera gravações diretamente em formato `.mp4` com compatibilidade universal (além de WebM, MKV e GIF).
-- **Integração com XDG Desktop Portal:** Permite gravar a tela inteira, uma janela específica ou desenhar um retângulo de área livre no monitor.
-- **Áudio Interno e Microfone:** Permite alternar facilmente a captura de som do sistema operacional (Desktop Audio) e do microfone.
-- **Leveza:** Interface GTK4/Libadwaita limpa, rápida e sem necessidade de abrir softwares pesados como o OBS Studio.
+This document details the operation, configuration, and shortcuts of the screen recording tool integrated into our Pop!_OS 24.04 workstation (COSMIC Desktop / Wayland).
 
 ---
 
-## 2. Atalhos de Teclado Recomendados
+## 1. Context: Screen Recording on COSMIC Desktop
 
-| Ação | Atalho | Ferramenta |
+On COSMIC Desktop under Wayland, the native capture utility (`cosmic-screenshot`) is exclusively designed for static screenshots (print screen). For continuous screen and video recording with high quality and support for modern Wayland protocols (XDG Desktop Portal / PipeWire), we use **Kooha** (`io.github.seadve.Kooha`).
+
+### Advantages of Kooha:
+- **Native .MP4 Format (H.264):** Generates recordings directly in `.mp4` format with universal compatibility (as well as WebM, MKV, and GIF).
+- **XDG Desktop Portal Integration:** Allows recording the entire screen, a specific window, or drawing a freeform rectangular area on the monitor.
+- **Internal Audio and Microphone:** Lets you easily toggle capture of operating system sound (Desktop Audio) and the microphone.
+- **Lightweight:** Clean, fast GTK4/Libadwaita interface without needing to launch heavy software like OBS Studio.
+
+---
+
+## 2. Recommended Keyboard Shortcuts
+
+| Action | Shortcut | Tool |
 | :--- | :--- | :--- |
-| **Captura de Tela Estática (Print)** | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> ou <kbd>Print Screen</kbd> | `cosmic-screenshot` |
-| **Iniciar Gravador de Tela (Vídeo)** | <kbd>Ctrl</kbd> + <kbd>Print Screen</kbd> | `Kooha` |
-| **Acesso Rápido via Mouse / Pie Menu** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F10</kbd> ➔ *Utilitários* | `Kando` |
+| **Static Screenshot (Print)** | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> or <kbd>Print Screen</kbd> | `cosmic-screenshot` |
+| **Start Screen Recorder (Video)** | <kbd>Ctrl</kbd> + <kbd>Print Screen</kbd> | `Kooha` |
+| **Quick Access via Mouse / Pie Menu** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F10</kbd> ➔ *Utilities* | `Kando` |
 
 ---
 
-## 3. Como Vincular o Atalho no COSMIC Desktop
+## 3. How to Bind the Shortcut in COSMIC Desktop
 
-Para definir a combinação **<kbd>Ctrl</kbd> + <kbd>Print Screen</kbd>** (ou qualquer outra tecla de sua preferência):
+To set the **<kbd>Ctrl</kbd> + <kbd>Print Screen</kbd>** combination (or any other key of your choice):
 
-1. Abra as **Configurações do Sistema (COSMIC Settings)**:
-   - Pressione <kbd>Super</kbd> e digite `Configurações` (ou execute `cosmic-settings`).
-2. Vá até a seção **Entrada (Input)** ➔ **Teclado (Keyboard)** ➔ **Atalhos de Teclado Personalizados (Custom Shortcuts)**.
-3. Clique em **Adicionar Atalho (Add Shortcut)**:
-   - **Nome:** `Gravar Tela (Kooha)`
-   - **Comando:** `flatpak run io.github.seadve.Kooha`
-   - **Combinação:** Pressione <kbd>Ctrl</kbd> + <kbd>Print Screen</kbd>.
-4. Salve a configuração. O atalho responderá instantaneamente em qualquer tela ou aplicativo.
+1. Open **System Settings (COSMIC Settings)**:
+   - Press <kbd>Super</kbd> and type `Settings` (or run `cosmic-settings`).
+2. Navigate to **Input** ➔ **Keyboard** ➔ **Custom Shortcuts**.
+3. Click **Add Shortcut**:
+   - **Name:** `Gravar Tela (Kooha)`
+   - **Command:** `flatpak run io.github.seadve.Kooha`
+   - **Combination:** Press <kbd>Ctrl</kbd> + <kbd>Print Screen</kbd>.
+4. Save the configuration. The shortcut will respond instantly from any screen or application.
 
 ---
 
-## 4. Configuração Padrão do Kooha (.MP4 e Áudio)
+## 4. Default Kooha Configuration (.MP4 and Audio)
 
-O script de automação (`06_softwares_workflow.sh` e `19_flatpak_permissions.sh`) já pré-configura:
-1. **Formato MP4 por Padrão:** O perfil `profile-id` é mantido como `'mp4'` via GSettings.
-2. **Permissões de Discos Secundários:** O Kooha possui permissão de leitura e escrita em `/mnt/storage_700` e `/mnt/storage_930`, permitindo salvar gravações longas diretamente em HDDs/SSDs secundários.
+The automation scripts (`06_softwares_workflow.sh` and `19_flatpak_permissions.sh`) already pre-configure:
+1. **MP4 Format by Default:** The `profile-id` profile is kept as `'mp4'` via GSettings.
+2. **Secondary Disk Permissions:** Kooha has read and write permission on `/mnt/storage_700` and `/mnt/storage_930`, allowing long recordings to be saved directly to secondary HDDs/SSDs.
 
-### Como Gravar Passo a Passo:
-1. Pressione <kbd>Ctrl</kbd> + <kbd>Print Screen</kbd> ou abra o Kooha via Kando / Launcher.
-2. Na janela do Kooha:
-   - Escolha o modo de captura: **Tela Inteira (Monitor)** ou **Seleção de Área (Selection)**.
-   - Ative/Desative os botões de **Alto-falante** (Som do sistema) e **Microfone**.
-   - Verifique se a extensão selecionada na engrenagem/menu é **MP4**.
-3. Clique no botão vermelho **Gravar (Record)**.
-4. Para finalizar, clique no indicador de gravação na barra superior ou reabra o Kooha e clique em **Parar (Stop)**. O vídeo será salvo automaticamente na pasta `~/Vídeos` (ou no local escolhido).
+### How to Record Step by Step:
+1. Press <kbd>Ctrl</kbd> + <kbd>Print Screen</kbd> or open Kooha via Kando / Launcher.
+2. In the Kooha window:
+   - Choose the capture mode: **Full Screen (Monitor)** or **Area Selection (Selection)**.
+   - Toggle the **Speaker** (System sound) and **Microphone** buttons on or off.
+   - Verify that the selected extension in the gear/menu is **MP4**.
+3. Click the red **Record** button.
+4. To finish, click the recording indicator in the top bar or reopen Kooha and click **Stop**. The video will be automatically saved to `~/Vídeos` (or the chosen location).

@@ -1,78 +1,80 @@
-# 📱 Guia de Backup e Restauração de Dispositivos Android via ADB
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](como-fazer-backup-android.pt-BR.md)
 
-Este guia detalha o fluxo prático e seguro para realizar o backup completo, formatação (restauração aos padrões de fábrica) e restauração de dados para aparelhos Android (Xiaomi/MIUI, Samsung, Motorola, etc.) utilizando os utilitários [backup_android.sh](../../util/android-backup/backup_android.sh) e [restore_android.sh](../../util/android-backup/restore_android.sh).
+# 📱 Android Device Backup and Restore Guide via ADB
 
----
-
-#### Etapa 1: Garantia do WhatsApp (Feito no próprio celular)
-1. No celular, abra o **WhatsApp**.
-2. Toque nos 3 pontinhos > **Configurações > Conversas > Backup de conversas**.
-3. Verifique se há uma conta Google associada. Marque se deseja incluir vídeos e toque em **Fazer backup** (aguarde completar 100% no Google Drive).
+This guide details the practical and safe workflow for performing a full backup, factory reset, and data restoration for Android devices (Xiaomi/MIUI, Samsung, Motorola, etc.) using the [backup_android.sh](../../util/android-backup/backup_android.sh) and [restore_android.sh](../../util/android-backup/restore_android.sh) utilities.
 
 ---
 
-#### Etapa 2: Ativar a Depuração USB no Celular
-1. No celular, vá em **Configurações > Sobre o telefone**.
-2. Procure por **Número da Versão** (ou *Versão do SO / Versão da MIUI*) e toque rapidamente **7 vezes seguidas** até surgir a mensagem *"Você agora é um desenvolvedor!"*.
-3. Volte em **Configurações > Opções do desenvolvedor** (ou *Configurações adicionais > Opções do desenvolvedor*).
-4. Ative a chave **Depuração USB**.
-   *(Em celulares Xiaomi/MIUI, se for instalar APKs via restore, também é recomendado ativar "Instalar via USB" caso solicite).*
+#### Step 1: WhatsApp Backup Safeguard (Done on the phone itself)
+1. On the phone, open **WhatsApp**.
+2. Tap the 3 dots > **Settings > Chats > Chat backup**.
+3. Verify that a Google account is linked. Check whether you want to include videos and tap **Back up** (wait until it reaches 100% on Google Drive).
 
 ---
 
-#### Etapa 3: Conectar no Pop!_OS e Rodar o Utilitário de Backup
-1. Conecte o celular ao PC com um **cabo USB de boa qualidade**.
-2. Na tela do celular aparecerá um pop-up: **"Permitir a depuração USB?"**.
-   * Marque a caixinha: ☑️ **"Sempre permitir a partir deste computador"**.
-   * Toque em **Permitir**.
-3. No terminal do Pop!_OS, execute:
+#### Step 2: Enable USB Debugging on the Phone
+1. On the phone, go to **Settings > About phone**.
+2. Look for **Build number** (or *OS version / MIUI version*) and tap it rapidly **7 times in a row** until the message *"You are now a developer!"* appears.
+3. Go back to **Settings > Developer options** (or *Additional settings > Developer options*).
+4. Toggle **USB debugging** on.
+   *(On Xiaomi/MIUI phones, if you plan to install APKs via restore, it is also recommended to enable "Install via USB" if prompted).*
+
+---
+
+#### Step 3: Connect to Pop!_OS and Run the Backup Utility
+1. Connect the phone to the PC using a **good-quality USB cable**.
+2. A pop-up will appear on the phone screen: **"Allow USB debugging?"**.
+   * Check the box: ☑️ **"Always allow from this computer"**.
+   * Tap **Allow**.
+3. In the Pop!_OS terminal, run:
    ```bash
    ./util/android-backup/backup_android.sh
    ```
-4. **Comportamento e Recursos do Script de Backup:**
-   * **Identificação Automática:** Detecta modelo, fabricante, versão do Android e número de série, gerando o relatório `info_dispositivo.txt`.
-   * **Monitoramento e Progresso em Tempo Real:** Possui animação contínua (spinner), cronômetro de tempo decorrido (`[⏱️ Tempo: MM:SS]`) e medidor de tamanho gravado no disco (`[💾 No destino: X.X GB]`), garantindo visibilidade mesmo em diretórios gigantes (como o WhatsApp com dezenas de milhares de arquivos).
-   * **Grandezas de Dados Formatadas:** Todas as saídas de transferência são convertidas automaticamente para a grandeza mais próxima e legível (`GB`, `MB`, `KB` ou `bytes`), em vez de exibir números brutos e difíceis de ler (ex: `2.1 GB` em vez de `2248083276 bytes`).
-   * **Geração Automática de Logs:** Toda a saída do terminal é salva de forma detalhada e com timestamp no diretório de [Logs](Logs) (ex: `Logs/backup_android_DD-MM-YYYY_HH-MM-SS.log`).
-   * **Mídias e Arquivos:** Cópia de `DCIM` (Câmera/Screenshots), `Pictures`, `Download`, `Documents`, `Movies`, `Music`, `Audiobooks`, `Podcasts`.
-   * **Áudios do Sistema e Gravador:** `Recordings`, `VoiceRecorder`, `Sounds`, `Notifications`, `Ringtones`, `Alarms`.
-   * **Mensageiros:** `WhatsApp` (legado e moderno `Android/media/com.whatsapp`), `WhatsApp Business` e `Telegram`.
-   * **Backups do Sistema:** `MIUI/backup` e `com.xiaomi.bluetooth`.
-   * **Aplicativos:** Gera a lista de pacotes instalados (`lista_aplicativos_instalados.txt`) e pergunta se deseja extrair os instaladores reais (`.apk`) de todos os apps de usuário para a pasta `APKs/` (com barra de contagem e progresso).
-   * **Destino do Backup:** Salva automaticamente em `/mnt/storage_930/Backups_Android/android-backup-DD-MM-YYYY_HH-MM-SS/` (com fallback inteligente para `/mnt/storage_700`, `/mnt/nvme_01` ou `~/Backups_Android`).
+4. **Backup Script Behavior and Features:**
+   * **Automatic Identification:** Detects model, manufacturer, Android version, and serial number, generating the `info_dispositivo.txt` report.
+   * **Real-Time Monitoring and Progress:** Features a continuous animation (spinner), elapsed timer (`[⏱️ Tempo: MM:SS]`), and disk-written size meter (`[💾 No destino: X.X GB]`), ensuring visibility even for massive directories (such as WhatsApp with tens of thousands of files).
+   * **Formatted Data Units:** All transfer outputs are automatically converted to the nearest human-readable unit (`GB`, `MB`, `KB`, or `bytes`), instead of showing raw hard-to-read numbers (e.g., `2.1 GB` instead of `2248083276 bytes`).
+   * **Automatic Log Generation:** All terminal output is saved in detail with a timestamp in the [Logs](Logs) directory (e.g., `Logs/backup_android_DD-MM-YYYY_HH-MM-SS.log`).
+   * **Media and Files:** Copies `DCIM` (Camera/Screenshots), `Pictures`, `Download`, `Documents`, `Movies`, `Music`, `Audiobooks`, `Podcasts`.
+   * **System Audio and Recorder:** `Recordings`, `VoiceRecorder`, `Sounds`, `Notifications`, `Ringtones`, `Alarms`.
+   * **Messengers:** `WhatsApp` (legacy and modern `Android/media/com.whatsapp`), `WhatsApp Business`, and `Telegram`.
+   * **System Backups:** `MIUI/backup` and `com.xiaomi.bluetooth`.
+   * **Applications:** Generates a list of installed packages (`lista_aplicativos_instalados.txt`) and asks whether you want to extract the actual installers (`.apk`) of all user apps to the `APKs/` folder (with a count and progress bar).
+   * **Backup Destination:** Automatically saves to `/mnt/storage_930/Backups_Android/android-backup-DD-MM-YYYY_HH-MM-SS/` (with smart fallback to `/mnt/storage_700`, `/mnt/nvme_01`, or `~/Backups_Android`).
 
 ---
 
-#### Etapa 4: Cuidado Crucial Antes de Resetar o Celular (Evitar Bloqueio Antifurto FRP)
+#### Step 4: Crucial Precaution Before Resetting the Phone (Avoid FRP Anti-Theft Lock)
 > [!CAUTION]
-> **NUNCA** formate o celular antes de remover as contas vinculadas, para não cair na trava de hardware FRP (*Factory Reset Protection*):
-1. Acesse **Configurações > Contas e Sincronização** (ou *Gerenciar contas*).
-2. Toque na **Conta Google** conectada e clique em **Remover conta**.
-3. Se for aparelho **Xiaomi**: Acesse **Conta Mi** e encerre a sessão (certifique-se de saber o login/senha caso esteja ativada).
-4. Verifique se as senhas de apps essenciais (bancos, e-mails, redes sociais) estão sincronizadas no **Gerenciador de Senhas do Google** ou cofre (ex: Bitwarden).
+> **NEVER** factory reset the phone before removing linked accounts, to avoid triggering the FRP (*Factory Reset Protection*) hardware lock:
+1. Go to **Settings > Accounts & sync** (or *Manage accounts*).
+2. Tap the connected **Google Account** and select **Remove account**.
+3. If it is a **Xiaomi** device: Go to **Mi Account** and sign out (make sure you know the login/password if it is enabled).
+4. Verify that passwords for essential apps (banking, email, social media) are synced in **Google Password Manager** or a password vault (e.g., Bitwarden).
 
 ---
 
-#### Etapa 5: Como Formatar (Padrões de Fábrica)
-1. No celular, vá em **Configurações > Sobre o Telefone > Redefinir Dados** (ou *Configurações Adicionais > Redefinir para Configurações Originais*).
-2. Toque em **Apagar todos os dados**.
-3. Aguarde o aparelho reiniciar completamente e carregar a tela de configuração inicial de fábrica.
+#### Step 5: How to Factory Reset
+1. On the phone, go to **Settings > About phone > Factory reset** (or *Additional settings > Factory reset*).
+2. Tap **Erase all data**.
+3. Wait for the device to completely reboot and load the initial factory setup screen.
 
 ---
 
-#### Etapa 6: Restauração Pós-Formatação (Com 1 Comando)
-Após iniciar o celular formatado, passar pela configuração inicial do Android e conectar à Conta Google:
-1. Reative a **Depuração USB** (7 toques na Versão da Build/MIUI).
-2. Conecte ao PC com o cabo USB e execute no Pop!_OS:
+#### Step 6: Post-Reset Restoration (With 1 Command)
+After booting the wiped phone, completing the initial Android setup, and signing in to your Google Account:
+1. Re-enable **USB debugging** (7 taps on Build/MIUI Version).
+2. Connect to the PC with the USB cable and run on Pop!_OS:
    ```bash
    ./util/android-backup/restore_android.sh
    ```
-3. **Recursos do Processo de Restauração:**
-   * **Menu Interativo de Backups:** Lista os backups salvos em disco com data, hora e tamanho total formatado em grandezas amigáveis (`GB` / `MB`). Basta pressionar ENTER para selecionar o mais recente.
-   * **Monitoramento com Progresso em Tempo Real:** Exibe indicador visual contínuo, cronômetro e tamanho do lote de arquivos que está sendo transmitido para a memória interna.
-   * **Pré-criação da Estrutura de Diretórios:** O script pré-cria recursivamente as pastas de destino no Android antes do envio, evitando falhas de permissão ou erros de criação de arquivos pelo subsistema FUSE/MTP do Android (como `remote couldn't create file: No such file or directory` em subpastas ocultas ou de thumbnails).
-   * **Registro em Logs:** Salva o relatório e saída completa da restauração em [Logs](Logs) (ex: `Logs/restore_android_DD-MM-YYYY_HH-MM-SS.log`).
-   * **Restauração de Arquivos e Mensageiros:** Envia de volta todas as pastas para `/sdcard/` e restaura as mídias do WhatsApp, WhatsApp Business e Telegram no caminho padrão do Android 11+ (`Android/media/...`).
-   * **Reinstalação Automática de Aplicativos:** Se o backup continha APKs, pergunta se deseja reinstalar todos os apps de uma só vez em lote via ADB.
-   * **Reindexador de Mídia (`MediaScanner`):** Executa o scanner interno do Android para que todas as fotos, vídeos, músicas e toques apareçam imediatamente na Galeria e reprodutores sem que seja necessário reiniciar o aparelho!
-4. Abra o WhatsApp no celular, autentique com o número e selecione **"Restaurar do Google Drive"**. Todas as conversas e mídias estarão lá prontas para uso.
+3. **Restore Process Features:**
+   * **Interactive Backup Menu:** Lists backups saved on disk with date, time, and total size formatted in friendly units (`GB` / `MB`). Just press ENTER to select the most recent one.
+   * **Real-Time Progress Monitoring:** Displays a continuous visual indicator, elapsed timer, and size of the file batch being transmitted to internal storage.
+   * **Pre-creation of Directory Structure:** The script recursively pre-creates destination folders on Android before pushing files, avoiding permission failures or file creation errors from Android's FUSE/MTP subsystem (such as `remote couldn't create file: No such file or directory` in hidden or thumbnail subfolders).
+   * **Log Recording:** Saves the full restore report and output in [Logs](Logs) (e.g., `Logs/restore_android_DD-MM-YYYY_HH-MM-SS.log`).
+   * **File and Messenger Restoration:** Sends all folders back to `/sdcard/` and restores WhatsApp, WhatsApp Business, and Telegram media to the standard Android 11+ path (`Android/media/...`).
+   * **Automatic App Reinstallation:** If the backup contained APKs, asks whether you want to batch-reinstall all apps at once via ADB.
+   * **Media Reindexer (`MediaScanner`):** Runs Android's internal scanner so all photos, videos, music, and ringtones immediately appear in the Gallery and media players without needing to reboot the device!
+4. Open WhatsApp on the phone, authenticate with your number, and select **"Restore from Google Drive"**. All chats and media will be ready to use.

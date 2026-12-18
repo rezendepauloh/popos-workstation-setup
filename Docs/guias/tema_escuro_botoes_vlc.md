@@ -1,43 +1,45 @@
-# Diagnóstico Técnico & Resolução: Botões Invisíveis no Footer do VLC em Tema Escuro (Pop!_OS 24.04 / COSMIC)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](tema_escuro_botoes_vlc.pt-BR.md)
+
+# Technical Diagnosis & Resolution: Invisible Buttons in VLC Footer Under Dark Theme (Pop!_OS 24.04 / COSMIC)
 
 ---
 
-## 1. Descrição do Problema
-No **Pop!_OS 24.04 LTS** com o **COSMIC Desktop (Wayland)** em modo escuro (`CosmicDark`), ao abrir o **VLC Media Player** (`/usr/bin/vlc`, baseado no toolkit Qt5 com backend `qt5ct`), a janela adota tons escuros no fundo (`#2b2e34` / `#40434a`).
+## 1. Problem Description
+On **Pop!_OS 24.04 LTS** with **COSMIC Desktop (Wayland)** in dark mode (`CosmicDark`), when opening **VLC Media Player** (`/usr/bin/vlc`, based on the Qt5 toolkit with `qt5ct` backend), the window adopts dark background tones (`#2b2e34` / `#40434a`).
 
-Contudo, os botões de controle de mídia na barra inferior (Play, Pause, Stop, Próximo, Anterior, Tela Cheia, Volume, etc.) ficavam quase invisíveis contra o fundo da janela.
+However, the media control buttons on the bottom bar (Play, Pause, Stop, Next, Previous, Fullscreen, Volume, etc.) became nearly invisible against the window background.
 
 ---
 
-## 2. Diagnóstico de Engenharia Reversa
+## 2. Reverse Engineering Diagnosis
 
-Ao inspecionar o plugin de interface gráfica do VLC (`/usr/lib/x86_64-linux-gnu/vlc/plugins/gui/libqt_plugin.so`), foram identificados dois fatores fundamentais:
+When inspecting VLC's graphical interface plugin (`/usr/lib/x86_64-linux-gnu/vlc/plugins/gui/libqt_plugin.so`), two fundamental factors were identified:
 
-1. **SVGs com Cores Estáticas (Hardcoded):**
-   - Os ícones dos botões da barra de ferramentas (`:/toolbar/play.svg`, `pause.svg`, `stop.svg`, `previous.svg`, `next.svg`, `fullscreen.svg`, `volume-high.svg`, etc.) são compilados diretamente nos recursos do binário Qt (RCC) com atributos fixos:
+1. **SVGs with Static (Hardcoded) Colors:**
+   - The toolbar button icons (`:/toolbar/play.svg`, `pause.svg`, `stop.svg`, `previous.svg`, `next.svg`, `fullscreen.svg`, `volume-high.svg`, etc.) are compiled directly into the Qt binary resources (RCC) with fixed attributes:
      ```xml
      style="display:inline;fill:#747474;fill-opacity:1;fill-rule:evenodd;stroke:none;"
      ```
-   - A cor `#747474` (um cinza médio com baixa luminosidade) não possui contraste suficiente contra a paleta de superfícies escuras do tema `CosmicDark`.
+   - The color `#747474` (a low-luminance medium gray) lacks sufficient contrast against the dark surface palette of the `CosmicDark` theme.
 
-2. **Comportamento Transparente do `QToolButton`:**
-   - No estilo padrão `qt5ct-style` e `Fusion`, os botões `QToolButton` da barra de ferramentas do VLC são renderizados com fundo totalmente transparente (`autoRaise = true`).
-   - Sem uma área de delimitação (bounding box) ou contraste no contêiner do botão, os glifos em `#747474` parecem flutuar "apagados" no rodapé da janela.
+2. **Transparent Behavior of `QToolButton`:**
+   - In the default `qt5ct-style` and `Fusion` styles, VLC toolbar `QToolButton` widgets are rendered with a completely transparent background (`autoRaise = true`).
+   - Without a bounding box or contrast on the button container, the `#747474` glyphs appear to float "faded out" in the window footer.
 
 ---
 
-## 3. Solução Adotada: Injeção de QSS Universal via `qt5ct`
+## 3. Adopted Solution: Universal QSS Injection via `qt5ct`
 
-Em vez de aplicar patches arriscados em binários compilados pelo APT (que seriam sobrescritos a cada atualização do pacote `vlc-plugin-qt`), a solução arquitetural mais robusta e nativa é utilizar o suporte a **Folhas de Estilo Qt (QSS)** da ponte `qt5ct`:
+Instead of applying risky patches to APT-compiled binaries (which would be overwritten on every `vlc-plugin-qt` package update), the most robust and native architectural solution is to use the **Qt Style Sheets (QSS)** support of the `qt5ct` bridge:
 
-### Arquivo QSS: `~/.config/qt5ct/qss/vlc-dark-fix.qss`
+### QSS File: `~/.config/qt5ct/qss/vlc-dark-fix.qss`
 ```css
 /* ==========================================================================
    VLC Media Player - Dark Mode Controls & Contrast Fix
-   Aplica contraste nítido a todos os botões (nativos e customizados) e timeline.
+   Applies crisp contrast to all buttons (native and custom) and timeline.
    ========================================================================== */
 
-/* 1. Botões do Controlador de Mídia (Play, Pause, Stop, Prev, Next, etc.) */
+/* 1. Media Controller Buttons (Play, Pause, Stop, Prev, Next, etc.) */
 QToolButton {
     background-color: #585c66;
     color: #ffffff;
@@ -59,7 +61,7 @@ QToolButton:pressed {
     border: 1px solid #7b68ee;
 }
 
-/* 2. Barra de Progresso / Slider de Linha do Tempo e Volume */
+/* 2. Progress Bar / Timeline and Volume Slider */
 QSlider::groove:horizontal {
     height: 6px;
     background: #484c55;
@@ -86,78 +88,78 @@ QSlider::handle:horizontal:hover {
     border: 2px solid #6c5ce7;
 }
 
-/* 3. Marcadores e Labels de Tempo */
+/* 3. Time Markers and Labels */
 QLabel {
     color: #f0f0f0;
 }
 ```
 
-### Por que essa solução é universal para TODOS os botões?
-No VLC, qualquer botão inserido na barra de controle principal, na barra avançada ou em controladores de tela cheia (como avanço de quadros, gravação, loop A-B, equalizador, etc.) herda diretamente da classe **`QToolButton`**. Portanto, ao estilizar `QToolButton`, **100% dos botões adicionados ou reposicionados recebem o mesmo fundo contrastante, bordas e efeitos de hover/pressed**.
+### Why is this solution universal for ALL buttons?
+In VLC, any button inserted into the main control bar, advanced bar, or fullscreen controllers (such as frame-by-frame, record, A-B loop, equalizer, etc.) inherits directly from the **`QToolButton`** class. Therefore, by styling `QToolButton`, **100% of added or repositioned buttons receive the same contrasting background, borders, and hover/pressed effects**.
 
 ---
 
-## 4. Persistência de Perfil e Layout Customizado dos Botões
+## 4. Profile Persistence and Custom Button Layout
 
-### Onde o VLC salva a personalização dos botões?
-As configurações de interface, tamanho de janelas e ordem exata dos botões nas barras ficam gravadas em:
+### Where does VLC save button customization?
+Interface settings, window sizes, and the exact order of buttons in the toolbars are stored in:
 * `~/.config/vlc/vlc-qt-interface.conf`
-  - Chaves: `MainWindow/MainToolbar1`, `MainWindow/MainToolbar2`, `MainWindow/AdvToolbar`, `MainWindow/InputToolbar`, `MainWindow/FSCToolbar`.
-* `~/.config/vlc/vlcrc` (opções gerais do VLC).
+  - Keys: `MainWindow/MainToolbar1`, `MainWindow/MainToolbar2`, `MainWindow/AdvToolbar`, `MainWindow/InputToolbar`, `MainWindow/FSCToolbar`.
+* `~/.config/vlc/vlcrc` (general VLC options).
 
-### Como salvar seu perfil no Google Drive:
-Após personalizar os botões no VLC (*Ferramentas > Personalizar Interface*), execute o comando para persistir no Google Drive:
+### How to save your profile to Google Drive:
+After customizing buttons in VLC (*Tools > Customize Interface*), run the command to persist to Google Drive:
 ```bash
 mkdir -p ~/GoogleDrive_Pessoal/Organização/Backup_COSMIC/vlc
 cp -a ~/.config/vlc/* ~/GoogleDrive_Pessoal/Organização/Backup_COSMIC/vlc/
 ```
 
-### Como o script restaura após uma formatação:
-O módulo `scripts/14_cosmic_theme_restore.sh` sincroniza automaticamente os arquivos da pasta `Backup_COSMIC/vlc/` para `~/.config/vlc/`:
-1. Restaura a disposição completa dos seus botões.
-2. Injeta a diretiva `QtStyle=qt5ct-style`.
-3. Garante a aplicação imediata do tema escuro com alto contraste.
+### How the script restores after a format:
+The `scripts/14_cosmic_theme_restore.sh` module automatically syncs files from `Backup_COSMIC/vlc/` to `~/.config/vlc/`:
+1. Restores the complete layout of your buttons.
+2. Injects the `QtStyle=qt5ct-style` directive.
+3. Ensures immediate application of the high-contrast dark theme.
 
-Além disso, o utilitário de backup semanal `/usr/local/bin/backup-workstation` (configurado em `scripts/25_limpeza_otimizacao.sh`) inclui automaticamente a pasta `.config/vlc` nos arquivos compactados periódicos.
-
----
-
-## 5. Resolução: Crash ao Abrir "Personalizar Interface..." e Estabilidade em Fullscreen
-
-### Por que o VLC crasha ao clicar em "Personalizar Interface"?
-O diálogo de personalização de botões do VLC (`ToolbarEditDialog` em `modules/gui/qt/dialogs/toolbar.cpp`) utiliza um mecanismo complexo de drag-and-drop (`PreviewWidget`, `DroppingController` e `WidgetListing`) herdado do Qt4/Qt5 inicial.
-
-No protocolo **Wayland nativo** (`QT_QPA_PLATFORM=wayland`), o plugin Qt do Wayland (`libqwayland-generic-gpu.so`) lida com drag-and-drop de widgets internos de forma estrita quanto às janelas de superfície e coordenadas globais. Quando o VLC tenta instanciar os controladores arrastáveis de pré-visualização, ocorre uma quebra de evento no compositor Wayland, levando o processo a abortar imediatamente (`SIGSEGV` / terminação abrupta).
-
-### Como resolvemos no sistema:
-O setup cria um lançador em `~/.local/share/applications/vlc.desktop` e um wrapper em `~/.local/bin/vlc` com `QT_QPA_PLATFORM=xcb`. Assim, o VLC sempre é executado via **XWayland**:
-1. O editor de interface abre perfeitamente sem nenhum crash.
-2. A decodificação de vídeo opera estável sem os bugs de subsuperfície do Wayland.
-
-### Correção de Janelas Sobrepostas e Painel no Meio da Tela em Fullscreen:
-No ambiente XWayland sobre monitores Ultrawide / alta resolução com o compositor COSMIC, ocorriam dois problemas em modo Tela Cheia:
-1. **Janelas do sistema ficando sobrepostas ao vídeo:** O VLC não ativava a propriedade X11 de foco exclusivo de vídeo. Corrigido ativando `video-on-top=1` no `~/.config/vlc/vlcrc`.
-2. **Painel de controle flutuando no meio do monitor:** A geometria padrão de Fullscreen (`[FullScreen] wide=false`) calcula o controlador como uma janela flutuante estreita baseada em um ponto arbitrário `pos=@Point(1730 1375)`. Ajustado para `wide=true` em `~/.config/vlc/vlc-qt-interface.conf`, forçando o controlador a se ancorar como uma barra inferior contínua no rodapé da tela cheia.
-3. **Loop de Opacidade no Terminal:** Desativada a transição suave de opacidade com `qt-fs-opacity=1.000000`, eliminando as mensagens repetitivas de `This plugin does not support setting window opacity`.
+Additionally, the weekly backup utility `/usr/local/bin/backup-workstation` (configured in `scripts/25_limpeza_otimizacao.sh`) automatically includes the `.config/vlc` folder in periodic compressed archives.
 
 ---
 
-## 6. Validação e Testes
+## 5. Resolution: Crash When Opening "Customize Interface..." and Fullscreen Stability
 
-Para validar a aplicação:
+### Why does VLC crash when clicking "Customize Interface"?
+VLC's button customization dialog (`ToolbarEditDialog` in `modules/gui/qt/dialogs/toolbar.cpp`) uses a complex drag-and-drop mechanism (`PreviewWidget`, `DroppingController`, and `WidgetListing`) inherited from early Qt4/Qt5.
+
+Under the **native Wayland** protocol (`QT_QPA_PLATFORM=wayland`), the Qt Wayland plugin (`libqwayland-generic-gpu.so`) handles internal widget drag-and-drop strictly regarding surface windows and global coordinates. When VLC tries to instantiate the draggable preview controllers, an event violation occurs in the Wayland compositor, causing the process to abort immediately (`SIGSEGV` / abrupt termination).
+
+### How we resolved it on the system:
+The setup creates a launcher at `~/.local/share/applications/vlc.desktop` and a wrapper at `~/.local/bin/vlc` with `QT_QPA_PLATFORM=xcb`. Thus, VLC always runs via **XWayland**:
+1. The interface editor opens cleanly without any crashes.
+2. Video decoding operates stably without Wayland subsurface bugs.
+
+### Fix for Overlapping Windows and Mid-Screen Panel in Fullscreen:
+In the XWayland environment on Ultrawide / high-resolution monitors with the COSMIC compositor, two issues occurred in Fullscreen mode:
+1. **System windows overlapping the video:** VLC did not activate the X11 exclusive video focus property. Fixed by enabling `video-on-top=1` in `~/.config/vlc/vlcrc`.
+2. **Control panel floating in the middle of the monitor:** The default Fullscreen geometry (`[FullScreen] wide=false`) calculates the controller as a narrow floating window based on an arbitrary point `pos=@Point(1730 1375)`. Adjusted to `wide=true` in `~/.config/vlc/vlc-qt-interface.conf`, forcing the controller to anchor as a continuous bottom bar at the footer of the fullscreen display.
+3. **Opacity Loop in Terminal:** Disabled smooth opacity transitions with `qt-fs-opacity=1.000000`, eliminating repetitive `This plugin does not support setting window opacity` messages.
+
+---
+
+## 6. Validation and Testing
+
+To validate the application:
 ```bash
-# Executa a restauração do módulo 14:
+# Run module 14 restoration:
 sudo ./setup_popos.sh 14 --force
 
-# Abre o VLC com os botões estilizados:
+# Open VLC with styled buttons:
 vlc
 ```
 
 ---
 
-## 7. Registro de Problema Pendente: Conflito Crítico Wayland/EGL (`wl_shm_pool`)
+## 7. Pending Issue Record: Critical Wayland/EGL Conflict (`wl_shm_pool`)
 
-### Log do Erro Fatal:
+### Fatal Error Log:
 ```text
 [000078cc38001fc0] egl_wl gl error: cannot create EGL window surface
 [000078cc38001fc0] egl_wl gl error: cannot create EGL window surface
@@ -166,18 +168,17 @@ Error marshalling request: Argumento inválido
 The Wayland connection experienced a fatal error: Argumento inválido
 ```
 
-### Análise Técnica do Problema:
-1. **Conflito de Inicialização do Módulo EGL (`egl_wl`):**
-   - Mesmo com a interface gráfica Qt rodando via `xcb` (XWayland), o backend de vídeo do VLC (`vout`) tenta carregar plugins internos de superfície Wayland (`libegl_wl_plugin.so`).
-   - Sob o driver proprietário da NVIDIA no compositor COSMIC, a chamada `eglCreateWindowSurface` falha repetidamente (`cannot create EGL window surface`).
-2. **Crash Fatal de Protocolo Wayland:**
-   - Ao falhar na criação da superfície EGL, o VLC tenta um fallback para memória compartilhada (`wl_shm`). No entanto, o ponteiro da pool é passado como nulo (`null value passed for arg 0`), disparando um erro fatal irrecuperável no protocolo IPC do Wayland que encerra o processo imediatamente (`Argumento inválido`).
+### Technical Analysis of the Problem:
+1. **EGL Module Initialization Conflict (`egl_wl`):**
+   - Even with the Qt GUI running via `xcb` (XWayland), VLC's video backend (`vout`) attempts to load internal Wayland surface plugins (`libegl_wl_plugin.so`).
+   - Under the proprietary NVIDIA driver on the COSMIC compositor, the `eglCreateWindowSurface` call repeatedly fails (`cannot create EGL window surface`).
+2. **Fatal Wayland Protocol Crash:**
+   - Upon failing to create the EGL surface, VLC attempts a fallback to shared memory (`wl_shm`). However, the pool pointer is passed as null (`null value passed for arg 0`), triggering an unrecoverable fatal error in the Wayland IPC protocol that terminates the process immediately (`Invalid argument`).
 
-### Estratégias Mapeadas para Retomada Futura:
-1. **Desativação Forçada dos Plugins de Vídeo Wayland no VLC:**
-   - Rodar o VLC desabilitando explicitamente os plugins de tela Wayland em tempo de execução via `--no-wayland` ou mascarando o plugin `libegl_wl_plugin.so` e `libwl_shell_plugin.so`.
-2. **Avaliação da Versão Flatpak (`org.videolan.VLC`):**
-   - A versão Flatpak utiliza runtimes isolados do GNOME/KDE com patches mais recentes para Wayland/XWayland e drivers NVIDIA, contornando incompatibilidades da compilação legada do VLC 3.0.x do APT.
-3. **Alternativa Moderna com Tema Nativo Escuro (MPV + Celluloid / Clapper):**
-   - Avaliar players modernos baseados em GTK4/Libadwaita ou Qt6 (como Celluloid ou Haruna) que possuem suporte de primeira classe a Wayland nativo e temas escuros sem necessidade de workarounds.
-
+### Mapped Strategies for Future Follow-Up:
+1. **Forced Disabling of Wayland Video Plugins in VLC:**
+   - Run VLC explicitly disabling Wayland display plugins at runtime via `--no-wayland` or masking `libegl_wl_plugin.so` and `libwl_shell_plugin.so`.
+2. **Evaluation of the Flatpak Version (`org.videolan.VLC`):**
+   - The Flatpak version uses isolated GNOME/KDE runtimes with newer patches for Wayland/XWayland and NVIDIA drivers, bypassing incompatibilities in the legacy APT VLC 3.0.x build.
+3. **Modern Alternative with Native Dark Theme (MPV + Celluloid / Clapper):**
+   - Evaluate modern players based on GTK4/Libadwaita or Qt6 (such as Celluloid or Haruna) that have first-class native Wayland and dark theme support without workarounds.

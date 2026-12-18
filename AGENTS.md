@@ -96,10 +96,12 @@ Antes de concluir qualquer resposta onde houve alteração de código ou configu
    - **Nenhuma alteração deve ser entregue com testes falhando.**
 2. **Validar Sintaxe e Permissões**:
    - Todo script `.sh` ou `.py` novo em `scripts/`, `scripts/daemons/` ou `util/` deve receber `chmod +x`.
-3. **Manter a Documentação Sincronizada (Validado Automaticamente):**
-   - A suíte `tests/unit/test_docs_and_utils.py` (executada em `./setup_popos.sh --test`) atua como **barreira automática (Docs as Code)**: falha caso algum módulo (`scripts/XX_*.sh`), daemon (`scripts/daemons/*.py`), utilitário (`util/`), teste (`tests/`), documento (`Docs/`) ou variável de ambiente (`.env.example`) fique sem indexação, ou caso existam links Markdown relativos quebrados ou documentos em `Docs/` sem título `# H1`.
-   - 📖 **`README.md`**: Atualize a árvore de diretórios e a seção de destaques sempre que criar novos módulos, daemons ou flags.
-   - 📋 **`Docs/`**: Quando investigar ou solucionar um bug complexo do COSMIC/Wayland/Hardware, documente a causa-raiz e a solução em `Docs/`.
+3. **Manter a Documentação Sincronizada nos Dois Idiomas (Validado Automaticamente):**
+   - **Documentação Bilíngue Obrigatória (Inglês padrão + Português `.pt-BR.md`)**: Toda nova documentação ou alteração em arquivos `.md` (`README.md` e `Docs/**/*.md`) **DEVE** ser mantida sincronizada nos dois idiomas — arquivo principal em **inglês** (`<nome>.md`) e tradução integral em **português** (`<nome>.pt-BR.md`), ambos com seletor de idioma no topo.
+   - Antes de concluir qualquer tarefa, execute `./scripts/docs/check-docs-i18n.sh` (também integrado ao `./setup_popos.sh --test`).
+   - A suíte `tests/unit/test_docs_and_utils.py` (executada em `./setup_popos.sh --test`) atua como **barreira automática (Docs as Code)**: falha caso algum módulo (`scripts/XX_*.sh`), daemon (`scripts/daemons/*.py`), utilitário (`util/`), teste (`tests/`), documento (`Docs/`) ou variável de ambiente (`.env.example`) fique sem indexação, caso falte par bilíngue EN/PT-BR, ou caso existam links Markdown relativos / imagens quebradas ou documentos em `Docs/` sem título `# H1`.
+   - 📖 **`README.md` & `README.pt-BR.md`**: Atualize a árvore de diretórios e a seção de destaques em ambos os idiomas sempre que criar novos módulos, daemons ou flags.
+   - 📋 **`Docs/`**: Quando investigar ou solucionar um bug complexo do COSMIC/Wayland/Hardware, documente a causa-raiz e a solução em `Docs/` (em inglês `.md` e português `.pt-BR.md`).
 4. **Versionamento Semântico (`VERSION` e Manifestos)**:
    - Sempre incremente o arquivo `VERSION` (e mantenha `workstation-hub/Cargo.toml` sincronizado) seguindo SemVer (`X.Y.Z`):
      - **Patch (`0.0.X`)**: correções de bug, ajustes de texto, documentação ou refatorações internas sem novos recursos.
@@ -108,7 +110,7 @@ Antes de concluir qualquer resposta onde houve alteração de código ou configu
 
 ### ✅ Definition of Done (Checklist Rápido antes de Responder)
 - [ ] Novos scripts `.sh`/`.py` receberam `chmod +x`.
-- [ ] `./setup_popos.sh --test` executado com **0 falhas e 0 erros** (inclui *Docs as Code*, `<!-- doc-ref: ... -->`, flags CLI e `.env.example`).
+- [ ] `./setup_popos.sh --test` e `./scripts/docs/check-docs-i18n.sh` executados com **0 falhas e 0 erros** (inclui *Docs as Code*, paridade bilíngue EN/PT-BR, `<!-- doc-ref: ... -->`, flags CLI e `.env.example`).
 - [ ] Se `git diff` alterou comportamento visível, verifique `rg 'doc-ref:' Docs/` e atualize os guias impactados.
 - [ ] `VERSION` incrementado seguindo SemVer (`0.0.X` patch, `0.X.0` minor, `X.0.0` major) e sincronizado com `workstation-hub/Cargo.toml`.
 - [ ] `git status -sb` e `git diff --stat` conferidos (sem arquivos temporários/sujos).

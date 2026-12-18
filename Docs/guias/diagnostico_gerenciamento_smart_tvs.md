@@ -1,39 +1,41 @@
-# 📺 Diagnóstico & Gerenciamento de Smart TVs e Projetores (CLI + Workstation Hub)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](diagnostico_gerenciamento_smart_tvs.pt-BR.md)
 
-> Guia técnico completo para monitoramento, análise de aplicativos, instalação lateral (*sideload*) e manutenção preventiva de **Smart TVs Samsung (Tizen)**, **Projetor Samsung The Freestyle (Tizen)** e **Smart TV SEMP (Google TV / Android TV)** via CLI ([`util/remote-devices/tv_diagnostics.py`](../../util/remote-devices/tv_diagnostics.py)) e pela aba **📺 TVs & Diagnóstico** do [`workstation-hub`](../../workstation-hub).
+# 📺 Smart TVs & Projectors Diagnostics & Management (CLI + Workstation Hub)
 
----
-
-## 🎯 1. Visão Geral da Arquitetura
-
-Seguindo o princípio de **desacoplamento estrito (CLI ↔ GUI)** deste repositório:
-- **Motor CLI standalone:** [`util/remote-devices/tv_diagnostics.py`](../../util/remote-devices/tv_diagnostics.py) — implementado com biblioteca padrão Python 3 (sem dependências externas), falando nativamente:
-  - **Samsung Tizen:** REST API (`:8001/api/v2/`), WebSocket RFC6455 (controle remoto), **SDB nativo em Python (`:26101`)** para capabilities, `vd_applist`, `was_execute`, `kill`, `vd_appinstall` e `vd_appuninstall`, além de Wake-on-LAN (UDP porta 9).
-  - **Google TV / Android TV (SEMP):** Google Cast Eureka (`:8008/setup/eureka_info`), sondagem de portas Android TV Remote (`:6466`/`:6467`), **ADB Wi-Fi (`:5555`)** para RAM, armazenamento `/data`, lista de apps, `am force-stop`, `pm trim-caches`, `adb install`/`uninstall` e `input keyevent`, além de Wake-on-LAN.
-- **Interface Gráfica COSMIC:** aba **📺 TVs & Diagnóstico** ([`views/tvs.rs`](../../workstation-hub/src/views/tvs.rs) + [`services/tv_diag_service.rs`](../../workstation-hub/src/services/tv_diag_service.rs)), que consome a saída `--json` do utilitário CLI e renderiza:
-  - Visão geral das 3 TVs (online/offline, latência LAN, score de saúde `0..100` e cards seletores);
-  - **Gráficos nativos COSMIC (`charts.rs`):** *Donut Gauges* de Saúde e Apps Ativos/Disco, *Segmented Bar* de distribuição (Loja Oficial vs. Dev Mode vs. Sem Uso), *Usage Bars* para **Top Apps Mais Usados** e **Maiores Apps em Armazenamento**, além de barras de RAM e `/data` (Android TV via ADB);
-  - **Alertas automáticos inteligentes:** detecção de apps duplicados, acúmulo de apps com 0 usos, divergência no `Host PC IP` do Modo Desenvolvedor, armazenamento crítico e instruções de ativação de SDB/ADB;
-  - **Gerenciador de Apps + Instalador de Pacotes:** busca/filtros (*Todos / Mais usados / Sem uso / Dev Mode*), abertura remota de apps, encerramento (`kill`/`force-stop`), desinstalação de apps de Dev Mode e instalador de pacotes locais (`.wgt` assinado para Tizen / `.apk` para Android TV).
+> Complete technical guide for monitoring, app analysis, sideloading, and preventive maintenance of **Samsung Smart TVs (Tizen)**, **Samsung The Freestyle Projector (Tizen)**, and **SEMP Smart TV (Google TV / Android TV)** via CLI ([`util/remote-devices/tv_diagnostics.py`](../../util/remote-devices/tv_diagnostics.py)) and the **📺 TVs & Diagnostics** tab of [`workstation-hub`](../../workstation-hub).
 
 ---
 
-## ⚙️ 2. Configuração no `.env` (Zero Dados Hardcoded)
+## 🎯 1. Architecture Overview
 
-Todas as TVs são configuradas no arquivo `.env` na raiz do repositório (também editável de forma segura pela aba **Configurações** do `workstation-hub` com `chmod 0600`):
+Following this repository's principle of **strict decoupling (CLI ↔ GUI)**:
+- **Standalone CLI Engine:** [`util/remote-devices/tv_diagnostics.py`](../../util/remote-devices/tv_diagnostics.py) — implemented using the Python 3 standard library (zero external dependencies), natively speaking:
+  - **Samsung Tizen:** REST API (`:8001/api/v2/`), RFC6455 WebSocket (remote control), **native Python SDB (`:26101`)** for capabilities, `vd_applist`, `was_execute`, `kill`, `vd_appinstall`, and `vd_appuninstall`, plus Wake-on-LAN (UDP port 9).
+  - **Google TV / Android TV (SEMP):** Google Cast Eureka (`:8008/setup/eureka_info`), Android TV Remote port probing (`:6466`/`:6467`), **ADB Wi-Fi (`:5555`)** for RAM, `/data` storage, app list, `am force-stop`, `pm trim-caches`, `adb install`/`uninstall`, and `input keyevent`, plus Wake-on-LAN.
+- **COSMIC Graphical Interface:** **📺 TVs & Diagnostics** tab ([`views/tvs.rs`](../../workstation-hub/src/views/tvs.rs) + [`services/tv_diag_service.rs`](../../workstation-hub/src/services/tv_diag_service.rs)), which consumes the CLI utility's `--json` output and renders:
+  - Overview of all 3 TVs (online/offline, LAN latency, `0..100` health score, and selector cards);
+  - **Native COSMIC Charts (`charts.rs`):** *Donut Gauges* for Health and Active Apps/Disk, *Segmented Bar* for distribution (Official Store vs. Dev Mode vs. Unused), *Usage Bars* for **Top Most-Used Apps** and **Largest Apps by Storage**, plus RAM and `/data` bars (Android TV via ADB);
+  - **Smart automatic alerts:** detection of duplicate apps, accumulation of 0-use apps, Developer Mode `Host PC IP` mismatch, critical storage, and SDB/ADB activation instructions;
+  - **App Manager + Package Installer:** search/filters (*All / Most used / Unused / Dev Mode*), remote app launch, termination (`kill`/`force-stop`), Dev Mode app uninstallation, and local package installer (signed `.wgt` for Tizen / `.apk` for Android TV).
+
+---
+
+## ⚙️ 2. Configuration in `.env` (Zero Hardcoded Data)
+
+All TVs are configured in the `.env` file at the repository root (also safely editable via the **Settings** tab of `workstation-hub` with `chmod 0600`):
 
 ```bash
-# Smart TV Samsung Principal (Tizen)
+# Primary Samsung Smart TV (Tizen)
 REMOTE_TV_LABEL="Smart TV Samsung"
 REMOTE_TV_IP="192.168.0.x"
 REMOTE_TV_MAC="AA:BB:CC:DD:EE:FF"
 
-# Projetor Samsung The Freestyle (Tizen)
+# Samsung The Freestyle Projector (Tizen)
 REMOTE_PROJECTOR_LABEL="Projetor Samsung"
 REMOTE_PROJECTOR_IP="192.168.0.y"
 REMOTE_PROJECTOR_MAC="AA:BB:CC:DD:EE:FF"
 
-# Smart TV SEMP / Monitor Secundário (Google TV / Android TV)
+# SEMP Smart TV / Secondary Monitor (Google TV / Android TV)
 SEMP_REMOTE_TV_LABEL="Smart TV SEMP (Google TV)"
 SEMP_REMOTE_TV_IP="192.168.0.z"
 SEMP_REMOTE_TV_MAC="AA:BB:CC:DD:EE:FF"
@@ -42,65 +44,65 @@ SEMP_REMOTE_TV_ADB_PORT="5555"
 
 ---
 
-## 🖥️ 3. Uso via Terminal (CLI)
+## 🖥️ 3. Terminal Usage (CLI)
 
 ```bash
-# Diagnóstico completo legível das 3 TVs em paralelo
+# Complete human-readable diagnostics of all 3 TVs in parallel
 ./util/remote-devices/tv_diagnostics.py --target all
 
-# Diagnóstico estruturado em JSON (consumido pelo workstation-hub)
+# Structured JSON diagnostics (consumed by workstation-hub)
 ./util/remote-devices/tv_diagnostics.py --target all --json
 
-# Diagnosticar apenas uma TV específica (tv | projector | semp)
+# Diagnose only a specific TV (tv | projector | semp)
 ./util/remote-devices/tv_diagnostics.py --target projector
 ./util/remote-devices/tv_diagnostics.py --target semp
 
-# Abrir um aplicativo remotamente (hub_id numérico via REST :8001 ou tizen_id/package)
+# Launch an app remotely (numeric hub_id via REST :8001 or tizen_id/package)
 ./util/remote-devices/tv_diagnostics.py --target projector --action launch --app 111299001912
 
-# Encerrar um app travado (SDB no Tizen / ADB na SEMP)
+# Kill a frozen app (SDB on Tizen / ADB on SEMP)
 ./util/remote-devices/tv_diagnostics.py --target projector --action kill --app AprZAARz4r
 
-# Instalar pacote local (.wgt assinado no Tizen / .apk na SEMP)
+# Install local package (signed .wgt on Tizen / .apk on SEMP)
 ./util/remote-devices/tv_diagnostics.py --target projector --action install --package /caminho/app.wgt
 ./util/remote-devices/tv_diagnostics.py --target semp --action install --package /caminho/app.apk
 
-# Desinstalar app de Modo Desenvolvedor (SDB) ou app Android (ADB)
+# Uninstall Developer Mode app (SDB) or Android app (ADB)
 ./util/remote-devices/tv_diagnostics.py --target projector --action uninstall --app FreeMyTVio
 
-# Limpar cache global na SEMP (via ADB pm trim-caches)
+# Clear global cache on SEMP (via ADB pm trim-caches)
 ./util/remote-devices/tv_diagnostics.py --target semp --action clear-cache
 
-# Wake-on-LAN e teclas remotas
+# Wake-on-LAN and remote keys
 ./util/remote-devices/tv_diagnostics.py --target tv --action wol
 ./util/remote-devices/tv_diagnostics.py --target tv --action key --key KEY_MUTE
 ```
 
 ---
 
-## 🔐 4. Capacidades e Limitações por Plataforma
+## 🔐 4. Capabilities and Limitations by Platform
 
-| Recurso | Samsung Tizen (sem Dev Mode) | Samsung Tizen (com Dev Mode / SDB) | SEMP Google TV (sem ADB) | SEMP Google TV (com ADB `:5555`) |
+| Feature | Samsung Tizen (without Dev Mode) | Samsung Tizen (with Dev Mode / SDB) | SEMP Google TV (without ADB) | SEMP Google TV (with ADB `:5555`) |
 | :--- | :---: | :---: | :---: | :---: |
-| Ping, latência, modelo, OS e portas | ✅ (`:8001`) | ✅ (`:8001` + `:26101`) | ✅ (`:8008` / `:6466`) | ✅ |
+| Ping, latency, model, OS, and ports | ✅ (`:8001`) | ✅ (`:8001` + `:26101`) | ✅ (`:8008` / `:6466`) | ✅ |
 | Wake-on-LAN | ✅ | ✅ | ✅ | ✅ |
-| Controle remoto (Power, Vol, Home...) | ✅ (`:8001`) | ✅ (`:8001`) | ⚠️ (requer pareamento Remote v2) | ✅ (`input keyevent`) |
-| Listar apps, tamanhos e uso | ❌ | ✅ (`0 vd_applist`) | ❌ | ✅ (`pm list packages -3`) |
-| Monitorar RAM & Disco `/data` | ❌ | ❌ *(bloqueado pelo sdbd)* | ❌ | ✅ |
-| Abrir apps remotamente | ✅ *(via REST `hub_id`)* | ✅ *(REST + SDB)* | ❌ | ✅ (`monkey`) |
-| Instalar / Desinstalar apps Dev Mode | ❌ | ✅ (`.wgt` assinado) | ❌ | ✅ (`.apk`) |
-| Desinstalar apps da loja oficial | ❌ *(usar controle)* | ❌ *(bloqueado pelo Tizen)* | ❌ | ✅ (`adb uninstall`) |
-| Limpar cache remotamente | ❌ *(usar Assistência)* | ❌ *(bloqueado pelo Tizen)* | ❌ | ✅ (`pm trim-caches`) |
+| Remote control (Power, Vol, Home...) | ✅ (`:8001`) | ✅ (`:8001`) | ⚠️ (requires Remote v2 pairing) | ✅ (`input keyevent`) |
+| List apps, sizes, and usage | ❌ | ✅ (`0 vd_applist`) | ❌ | ✅ (`pm list packages -3`) |
+| Monitor RAM & `/data` Disk | ❌ | ❌ *(blocked by sdbd)* | ❌ | ✅ |
+| Launch apps remotely | ✅ *(via REST `hub_id`)* | ✅ *(REST + SDB)* | ❌ | ✅ (`monkey`) |
+| Install / Uninstall Dev Mode apps | ❌ | ✅ (signed `.wgt`) | ❌ | ✅ (`.apk`) |
+| Uninstall official store apps | ❌ *(use remote)* | ❌ *(blocked by Tizen)* | ❌ | ✅ (`adb uninstall`) |
+| Clear cache remotely | ❌ *(use Device Care)* | ❌ *(blocked by Tizen)* | ❌ | ✅ (`pm trim-caches`) |
 
 ---
 
-## 🧹 5. Manutenção Preventiva & Ativação do Modo Desenvolvedor
+## 🧹 5. Preventive Maintenance & Enabling Developer Mode
 
 ### Samsung Tizen (Smart TV & The Freestyle)
-1. **Ativar Modo Desenvolvedor (opcional, para diagnóstico profundo):** abra **Apps** → digite `1 2 3 4 5` no controle → ative **Developer Mode** → informe o **IP LAN desta workstation** em *Host PC IP* → reinicie a TV.
-2. **Limpar cache sem perder logins:** *Configurações → Suporte → Assistência do Aparelho → Iniciar Assistência do Aparelho* e *Gerenciar Armazenamento → App → Ver Detalhes → Limpar Cache*.
-3. **Cold Reboot (limpa 100% da RAM):** com a TV/projetor ligado, segure o botão **Power** do controle remoto por **~5 segundos** até reiniciar mostrando o logo da Samsung.
+1. **Enable Developer Mode (optional, for deep diagnostics):** open **Apps** → enter `1 2 3 4 5` on the remote → enable **Developer Mode** → enter **this workstation's LAN IP** in *Host PC IP* → reboot the TV.
+2. **Clear cache without losing logins:** *Settings → Support → Device Care → Start Device Care* and *Manage Storage → App → View Details → Clear Cache*.
+3. **Cold Reboot (clears 100% of RAM):** while the TV/projector is on, hold the **Power** button on the remote control for **~5 seconds** until it reboots showing the Samsung logo.
 
 ### SEMP (Google TV / Android TV)
-1. **Ativar ADB Wi-Fi (`:5555`):** *Configurações → Preferências do dispositivo → Sobre* → clique **7 vezes** em *Compilação/Versão* → volte em *Opções do desenvolvedor* → ative **Depuração USB** (aceite o aviso *"Sempre permitir deste computador"* na 1ª conexão).
-2. **Limpeza de cache:** use o botão **Limpar Cache (ADB)** na aba **TVs & Diagnóstico** (executa `pm trim-caches`), ou manualmente em *Configurações → Armazenamento → Dados em cache*.
+1. **Enable ADB Wi-Fi (`:5555`):** *Settings → Device Preferences → About* → click **7 times** on *Build/Version* → go back to *Developer options* → enable **USB debugging** (accept the *"Always allow from this computer"* prompt on first connection).
+2. **Cache cleanup:** use the **Clear Cache (ADB)** button in the **TVs & Diagnostics** tab (runs `pm trim-caches`), or manually in *Settings → Storage → Cached data*.

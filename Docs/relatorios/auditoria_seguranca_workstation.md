@@ -1,92 +1,94 @@
-# 🛡️ Dossiê de Auditoria de Segurança e Hardening (DevSecOps)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](auditoria_seguranca_workstation.pt-BR.md)
 
-> **Escopo:** Auditoria completa de segurança estática (SAST), superfícies de rede, gestão de segredos, escalação de privilégio e higienização de dados sensíveis do repositório `popos-workstation-setup`.  
-> **Status:** 100% Remediado e Automatizado via Suíte de Testes (`tests/unit/test_security_audit.py`).
+# 🛡️ Security Audit & Hardening Dossier (DevSecOps)
 
----
-
-## 📊 1. Resumo Executivo
-
-Foi conduzida uma revisão exaustiva linha a linha em todos os **29 módulos Bash (`scripts/00` a `28`)**, **7 daemons Python (`scripts/daemons/`)**, **utilitários de manutenção (`util/`)**, **containerização (`Dockerfile`)** e **documentação (`Docs/`)**.
-
-As vulnerabilidades identificadas foram classificadas segundo severidade (**Crítica**, **Alta**, **Média** e **Baixa**) e integralmente corrigidas sem quebrar a idempotência nem os fluxos nativos Wayland/COSMIC.
+> **Scope:** Complete static application security testing (SAST), network attack surfaces, secrets management, privilege escalation, and sensitive data sanitization audit of the `popos-workstation-setup` repository.  
+> **Status:** 100% Remediated and Automated via Test Suite (`tests/unit/test_security_audit.py`).
 
 ---
 
-## 🚨 2. Vulnerabilidades Críticas & Altas Remediadas
+## 📊 1. Executive Summary
 
-### 2.1. Credenciais, Hashes e Identificadores Pessoais Hardcoded (Crítica)
-* **Diagnóstico:**
-  - Senha real em texto claro (`M!n***`) estava chumbada como fallback em `scripts/26_winapps_office.sh`, `util/winapps/otimizar_winapps_vm.ps1` e `util/winapps/setup_autologon.bat`.
-  - Ciphertext 3DES estático do Remmina (`1gm8***==`) estava exposto em `scripts/26_winapps_office.sh`.
-  - Endereços MAC Bluetooth reais dos periféricos do usuário (`84:AC:***` e `E0:9F:***`), hostname corporativo (`MPE-***`) e caminhos absolutos de usuário estavam hardcoded em scripts e documentos.
-  - Variável desnecessária de alto risco `SUDO_PASS***` constava no template `.env.example`.
-* **Correção Aplicada:**
-  - Todas as senhas e hashes hardcoded foram erradicados e substituídos por leitura exclusiva de variáveis de ambiente do `.env` (`WINAPPS_RDP_PASSWORD`), abortando operações sensíveis caso a credencial não esteja configurada.
-  - Endereços MAC em `scripts/12_wacom_tablet.sh` e `scripts/daemons/bt-audio-switcher.py` agora leem `MAC_WACOM_INTUOS`, `MAC_QCY_H3S` e `BT_AUDIO_DEVICE_NAME` do ambiente, com descoberta dinâmica via BlueZ D-Bus / `bluetoothctl`.
-  - Paths fixos em `scripts/09_onlyoffice_padrao.sh` foram parametrizados com `$REAL_HOME`.
+An exhaustive line-by-line review was conducted across all **29 Bash modules (`scripts/00` to `28`)**, **7 Python daemons (`scripts/daemons/`)**, **maintenance utilities (`util/`)**, **containerization (`Dockerfile`)**, and **documentation (`Docs/`)**.
+
+The identified vulnerabilities were classified by severity (**Critical**, **High**, **Medium**, and **Low**) and fully remediated without breaking idempotency or native Wayland/COSMIC workflows.
 
 ---
 
-### 2.2. Execução Remota de Código (RCE) via Injeção em Títulos de Janela e ADB (Crítica)
-* **Diagnóstico:**
-  - Em `scripts/06_softwares_workflow.sh` (`~/.local/bin/chamar_espanso_acao`), o título da janela em foco no Wayland (`$TARGET_TITLE`, controlável por qualquer página web aberta no navegador ou documento externo) era interpolado diretamente dentro de código Python inline (`target_title = '''$TARGET_TITLE'''`). Um título de página contendo `''' + __import__('os').system('...') + '''` executava comandos arbitrários na sessão do usuário.
-  - Em `util/backup_android.sh` e `util/restore_android.sh`, saídas e nomes de pastas do ADB eram interpolados via `'''$raw'''` e `'''$text'''` em chamadas `python3 -c`, além de caminhos não escapados em `adb shell`.
-  - Nos módulos `02`, `06`, `13`, `14`, `16` e `26`, variáveis Bash eram interpoladas dentro de strings de código Python ou usavam `os.path.expanduser('~')` sob `sudo` (resolvendo incorretamente para `/root`).
-* **Correção Aplicada:**
-  - Todas as chamadas `python3 -c` e heredocs Python passaram a usar código estático (aspas simples) recebendo parâmetros estritamente via `sys.argv[1:]`.
-  - Caminhos remotos em `adb shell` agora utilizam escape seguro `printf "%q"` e validação estrita por expressão regular (`^[a-zA-Z0-9._]+$`) para nomes de pacotes APK.
+## 🚨 2. Critical & High Vulnerabilities Remediated
+
+### 2.1. Hardcoded Credentials, Hashes, and Personal Identifiers (Critical)
+* **Diagnosis:**
+  - Plaintext real password (`M!n***`) was hardcoded as a fallback in `scripts/26_winapps_office.sh`, `util/winapps/otimizar_winapps_vm.ps1`, and `util/winapps/setup_autologon.bat`.
+  - Static Remmina 3DES ciphertext (`1gm8***==`) was exposed in `scripts/26_winapps_office.sh`.
+  - Real Bluetooth MAC addresses of the user's peripherals (`84:AC:***` and `E0:9F:***`), corporate hostname (`MPE-***`), and absolute user paths were hardcoded in scripts and documents.
+  - Unnecessary high-risk variable `SUDO_PASS***` was present in the `.env.example` template.
+* **Fix Applied:**
+  - All hardcoded passwords and hashes were eradicated and replaced with exclusive reading of environment variables from `.env` (`WINAPPS_RDP_PASSWORD`), aborting sensitive operations if the credential is not configured.
+  - MAC addresses in `scripts/12_wacom_tablet.sh` and `scripts/daemons/bt-audio-switcher.py` now read `MAC_WACOM_INTUOS`, `MAC_QCY_H3S`, and `BT_AUDIO_DEVICE_NAME` from the environment, with dynamic discovery via BlueZ D-Bus / `bluetoothctl`.
+  - Hardcoded paths in `scripts/09_onlyoffice_padrao.sh` were parameterized with `$REAL_HOME`.
 
 ---
 
-### 2.3. Exposição de Console Web VNC Sem Senha (`:8006`) e RDP (`:3389`) na Rede (Crítica)
-* **Diagnóstico:**
-  - Em `scripts/26_winapps_office.sh`, o `docker-compose.yml` do container Windows 11 (`dockurr/windows`) publicava `"8006:8006"` e `"3389:3389"` em todas as interfaces (`0.0.0.0`).
-  - Como o Docker manipula a chain `DOCKER` no `iptables`/`nftables` antes das regras de input do UFW, qualquer dispositivo na mesma rede (LAN/Wi-Fi) podia acessar `http://<ip-do-host>:8006` e controlar diretamente a sessão Windows 11 já autenticada (AutoLogon) e com o **OneDrive Corporativo (MPMS)** montado.
-* **Correção Aplicada:**
-  - Portas do container vinculadas estritamente à interface de loopback: `"127.0.0.1:8006:8006"`, `"127.0.0.1:3389:3389/tcp"` e `"127.0.0.1:3389:3389/udp"`.
-  - Aplicado `chmod 600` em `docker-compose.yml` e `setup_autologon.bat`.
+### 2.2. Remote Code Execution (RCE) via Window Title and ADB Injection (Critical)
+* **Diagnosis:**
+  - In `scripts/06_softwares_workflow.sh` (`~/.local/bin/chamar_espanso_acao`), the focused Wayland window title (`$TARGET_TITLE`, controllable by any open web page in the browser or external document) was interpolated directly inside inline Python code (`target_title = '''$TARGET_TITLE'''`). A page title containing `''' + __import__('os').system('...') + '''` executed arbitrary commands in the user session.
+  - In `util/backup_android.sh` and `util/restore_android.sh`, ADB outputs and folder names were interpolated via `'''$raw'''` and `'''$text'''` in `python3 -c` calls, in addition to unescaped paths in `adb shell`.
+  - In modules `02`, `06`, `13`, `14`, `16`, and `26`, Bash variables were interpolated inside Python code strings or used `os.path.expanduser('~')` under `sudo` (incorrectly resolving to `/root`).
+* **Fix Applied:**
+  - All `python3 -c` calls and Python heredocs were updated to use static code (single quotes) receiving parameters strictly via `sys.argv[1:]`.
+  - Remote paths in `adb shell` now use safe escaping via `printf "%q"` and strict regular expression validation (`^[a-zA-Z0-9._]+$`) for APK package names.
 
 ---
 
-### 2.4. Escalação de Privilégio Local (`sudoers`), Bypass de Pinning TLS e Vazamento de OTP na VPN (Alta)
-* **Diagnóstico:**
-  - Em `scripts/23_trabalho_remoto_vpn_rdp.sh`, a regra `/etc/sudoers.d/openfortivpn-mpms` concedia `NOPASSWD: /usr/bin/openfortivpn` irrestrito. Qualquer processo rodando como `$REAL_USER` podia escalar para `root` imediatamente usando `-c /tmp/malicious.conf` ou `--pppd-plugin=/tmp/root.so` (vetor clássico *GTFObins*).
-  - O script `vpn-mpms` executava `openssl s_client` a cada conexão e sobrescrevia `--trusted-cert "$LIVE_CERT"`, anulando a proteção contra ataques *Man-in-the-Middle* (MITM) mesmo quando `VPN_TRUSTED_CERT` estava definido no `.env`.
-  - O token 2FA (`-o "$VPN_INPUT_OTP"`) e a senha RDP eram passados via linha de comando, ficando visíveis em `/proc/<pid>/cmdline` (`ps aux`).
-* **Correção Aplicada:**
-  - Criado o wrapper privilegiado `/usr/local/sbin/openfortivpn-mpms-helper` (`root:root`, `chmod 750`), que fixa o arquivo base `/etc/openfortivpn/mpms.conf`, bloqueia argumentos externos e recebe o OTP/senha via `stdin` para um arquivo efêmero `0600` em `/run/openfortivpn-mpms.XXXXXX.conf`.
-  - O arquivo `/etc/sudoers.d/openfortivpn-mpms` agora autoriza exclusivamente `/usr/local/sbin/openfortivpn-mpms-helper`.
-  - O *Certificate Pinning* (`VPN_TRUSTED_CERT`) do `.env` é estritamente respeitado; a descoberta automática ocorre apenas em modo TOFU (*Trust On First Use*) se o certificado estiver em branco.
-  - A senha RDP é transmitida ao script de keyring via variável de ambiente restrita (`RDP_PASSWORD_ENV`) em vez de `sys.argv`.
+### 2.3. Exposure of Passwordless VNC Web Console (`:8006`) and RDP (`:3389`) on the Network (Critical)
+* **Diagnosis:**
+  - In `scripts/26_winapps_office.sh`, the Windows 11 container `docker-compose.yml` (`dockurr/windows`) published `"8006:8006"` and `"3389:3389"` on all interfaces (`0.0.0.0`).
+  - Because Docker manipulates the `DOCKER` chain in `iptables`/`nftables` before UFW input rules, any device on the same network (LAN/Wi-Fi) could access `http://<host-ip>:8006` and directly control the already-authenticated Windows 11 session (AutoLogon) with **Corporate OneDrive (MPMS)** mounted.
+* **Fix Applied:**
+  - Container ports strictly bound to the loopback interface: `"127.0.0.1:8006:8006"`, `"127.0.0.1:3389:3389/tcp"`, and `"127.0.0.1:3389:3389/udp"`.
+  - Applied `chmod 600` to `docker-compose.yml` and `setup_autologon.bat`.
 
 ---
 
-### 2.5. Conta Samba Sem Senha (`smbpasswd -n`) e FUSE `--allow-other` (Alta)
-* **Diagnóstico:**
-  - `scripts/25_samba_storage.sh` executava `sudo smbpasswd -a -n "$REAL_USER"` quando rodado em modo não interativo sem `SAMBA_PASSWORD`, habilitando acesso sem senha ao share `[Storage700]`.
-  - `scripts/05_rclone_storage.sh` habilitava `user_allow_other` em `/etc/fuse.conf` e montava Google Drive, OneDrive e MEGA pessoais com `--allow-other`, expondo arquivos de nuvem pessoal a outros UIDs/containers do sistema.
-* **Correção Aplicada:**
-  - Removida a flag `-n` do `smbpasswd`: sem senha definida, a conta Samba não é ativada sem autenticação.
-  - Removido `--allow-other` das unidades FUSE do Rclone e fixado `--rc-addr 127.0.0.1:5572` no lançador da WebUI do Rclone.
+### 2.4. Local Privilege Escalation (`sudoers`), TLS Pinning Bypass, and VPN OTP Leak (High)
+* **Diagnosis:**
+  - In `scripts/23_trabalho_remoto_vpn_rdp.sh`, the `/etc/sudoers.d/openfortivpn-mpms` rule granted unrestricted `NOPASSWD: /usr/bin/openfortivpn`. Any process running as `$REAL_USER` could immediately escalate to `root` using `-c /tmp/malicious.conf` or `--pppd-plugin=/tmp/root.so` (classic *GTFObins* vector).
+  - The `vpn-mpms` script ran `openssl s_client` on every connection and overwrote `--trusted-cert "$LIVE_CERT"`, nullifying protection against *Man-in-the-Middle* (MITM) attacks even when `VPN_TRUSTED_CERT` was defined in `.env`.
+  - The 2FA token (`-o "$VPN_INPUT_OTP"`) and RDP password were passed via command line, becoming visible in `/proc/<pid>/cmdline` (`ps aux`).
+* **Fix Applied:**
+  - Created the privileged wrapper `/usr/local/sbin/openfortivpn-mpms-helper` (`root:root`, `chmod 750`), which pins the base file `/etc/openfortivpn/mpms.conf`, blocks external arguments, and receives the OTP/password via `stdin` into an ephemeral `0600` file in `/run/openfortivpn-mpms.XXXXXX.conf`.
+  - The `/etc/sudoers.d/openfortivpn-mpms` file now exclusively authorizes `/usr/local/sbin/openfortivpn-mpms-helper`.
+  - *Certificate Pinning* (`VPN_TRUSTED_CERT`) from `.env` is strictly respected; automatic discovery occurs only in TOFU (*Trust On First Use*) mode if the certificate is blank.
+  - The RDP password is passed to the keyring script via a restricted environment variable (`RDP_PASSWORD_ENV`) instead of `sys.argv`.
 
 ---
 
-### 2.6. Hardening de Firewall UFW, Udev (`0666`), Backups, HTTPS e `.env` (Média)
-* **Diagnóstico & Correções:**
-  1. **Firewall UFW (`scripts/28_limpeza_otimizacao.sh`):** Removida a regra ampla `ufw allow from 192.168.0.0/24` (que abria todas as portas para a LAN) e restringidas as portas do KDE Connect, LocalSend, Sunshine, Syncthing e servidores Dev (`3000:3010`, `5173`, `8000:8080`) exclusivamente à sub-rede `192.168.0.0/24` (em vez de `0.0.0.0/0`).
-  2. **Backup Semanal (`scripts/28_limpeza_otimizacao.sh`):** Adicionado `umask 077`, substituído o fallback inseguro `/tmp/Backups_Workstation` por `$HOME/.local/share/Backups_Workstation` (`0700`) e excluídas chaves privadas SSH (`--exclude='.ssh/id_*'`, `*.pem`, `*.key`) do tarball não criptografado.
-  3. **Regras Udev (`scripts/02` e `scripts/22`):** Removido `MODE="0666"` (escrita global em barramentos SMBus/I2C da placa-mãe e USB), substituído por `MODE="0660", GROUP="plugdev"/"i2c", TAG+="uaccess"`.
-  4. **Downloads Seguros e Diretórios Temporários (`scripts/06`, `07`, `08`, `10`, `18`, `24`):** URLs `http://archive.ubuntu.com` migradas para `https://mirrors.kernel.org/ubuntu` com validação `dpkg-deb --info`, `-SkipPublisherCheck` removido do PowerShell, e arquivos temporários migrados para diretórios isolados `mktemp -d` (`chmod 700`) com limpeza via `trap EXIT`.
-  5. **Proteção de `.env` e Contexto Docker (`scripts/00_comum.sh` & `.dockerignore`):** `00_comum.sh` agora valida que `.env` não é um link simbólico (`! -L`), verifica o UID proprietário e aplica `chmod 600` automaticamente antes do `source`. Criado `.dockerignore` bloqueando o envio de `.env`, `rclone.conf` e chaves SSL para o daemon do Docker.
+### 2.5. Passwordless Samba Account (`smbpasswd -n`) and FUSE `--allow-other` (High)
+* **Diagnosis:**
+  - `scripts/25_samba_storage.sh` ran `sudo smbpasswd -a -n "$REAL_USER"` when executed in non-interactive mode without `SAMBA_PASSWORD`, enabling passwordless access to the `[Storage700]` share.
+  - `scripts/05_rclone_storage.sh` enabled `user_allow_other` in `/etc/fuse.conf` and mounted personal Google Drive, OneDrive, and MEGA with `--allow-other`, exposing personal cloud files to other UIDs/containers on the system.
+* **Fix Applied:**
+  - Removed the `-n` flag from `smbpasswd`: without a defined password, the Samba account is not enabled without authentication.
+  - Removed `--allow-other` from Rclone FUSE units and pinned `--rc-addr 127.0.0.1:5572` in the Rclone WebUI launcher.
 
 ---
 
-## 🧪 3. Verificação Contínua (`test_security_audit.py`)
+### 2.6. UFW Firewall, Udev (`0666`), Backups, HTTPS, and `.env` Hardening (Medium)
+* **Diagnosis & Fixes:**
+  1. **UFW Firewall (`scripts/28_limpeza_otimizacao.sh`):** Removed the overly broad `ufw allow from 192.168.0.0/24` rule (which opened all ports to the LAN) and restricted KDE Connect, LocalSend, Sunshine, Syncthing, and Dev server ports (`3000:3010`, `5173`, `8000:8080`) exclusively to the `192.168.0.0/24` subnet (instead of `0.0.0.0/0`).
+  2. **Weekly Backup (`scripts/28_limpeza_otimizacao.sh`):** Added `umask 077`, replaced the insecure `/tmp/Backups_Workstation` fallback with `$HOME/.local/share/Backups_Workstation` (`0700`), and excluded private SSH keys (`--exclude='.ssh/id_*'`, `*.pem`, `*.key`) from the unencrypted tarball.
+  3. **Udev Rules (`scripts/02` and `scripts/22`):** Removed `MODE="0666"` (world-writable access on motherboard SMBus/I2C and USB buses), replaced with `MODE="0660", GROUP="plugdev"/"i2c", TAG+="uaccess"`.
+  4. **Secure Downloads and Temporary Directories (`scripts/06`, `07`, `08`, `10`, `18`, `24`):** Migrated `http://archive.ubuntu.com` URLs to `https://mirrors.kernel.org/ubuntu` with `dpkg-deb --info` validation, removed `-SkipPublisherCheck` from PowerShell, and migrated temporary files to isolated `mktemp -d` (`chmod 700`) directories with cleanup via `trap EXIT`.
+  5. **`.env` Protection and Docker Context (`scripts/00_comum.sh` & `.dockerignore`):** `00_comum.sh` now validates that `.env` is not a symbolic link (`! -L`), checks the owner UID, and automatically applies `chmod 600` before `source`. Created `.dockerignore` blocking `.env`, `rclone.conf`, and SSL keys from being sent to the Docker daemon.
 
-Para impedir regressões futuras, foi integrado o módulo [`tests/unit/test_security_audit.py`](../../tests/unit/test_security_audit.py) à suíte principal (`./setup_popos.sh --test`), auditando automaticamente em cada execução:
-1. Ausência de senhas, hashes, MACs pessoais ou variáveis proibidas em todo o repositório;
-2. Ausência de interpolação insegura `'''$VAR'''` ou `os.path.expanduser('~')` em blocos Python inline;
-3. Ausência de regras udev `MODE="0666"`, contas Samba sem senha (`smbpasswd -n`) e FUSE `--allow-other`;
-4. Bind estrito em `127.0.0.1` nas portas do container WinApps, wrapper restrito no `sudoers` da VPN e exclusão de chaves privadas no script de backup;
-5. Validação anti-symlink do `.env`, existência do `.dockerignore` e ausência de downloads APT via HTTP puro.
+---
+
+## 🧪 3. Continuous Verification (`test_security_audit.py`)
+
+To prevent future regressions, the [`tests/unit/test_security_audit.py`](../../tests/unit/test_security_audit.py) module was integrated into the main test suite (`./setup_popos.sh --test`), automatically auditing on every run:
+1. Absence of hardcoded passwords, hashes, personal MACs, or forbidden variables across the entire repository;
+2. Absence of unsafe `'''$VAR'''` interpolation or `os.path.expanduser('~')` in inline Python blocks;
+3. Absence of `MODE="0666"` udev rules, passwordless Samba accounts (`smbpasswd -n`), and FUSE `--allow-other`;
+4. Strict `127.0.0.1` binding on WinApps container ports, restricted wrapper in VPN `sudoers`, and exclusion of private keys in the backup script;
+5. Anti-symlink validation for `.env`, existence of `.dockerignore`, and absence of plain HTTP APT downloads.

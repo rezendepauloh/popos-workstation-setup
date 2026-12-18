@@ -1,51 +1,53 @@
-# ✅ [Relatório Técnico]: Suporte Nativo à Mesa Wacom Intuos Pro S (PTH-460) no Pop!_OS 24.04 (COSMIC / Wayland)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](issue_opentabletdriver_wacom_bluetooth.pt-BR.md)
+
+# ✅ [Technical Report]: Native Support for Wacom Intuos Pro S (PTH-460) on Pop!_OS 24.04 (COSMIC / Wayland)
 
 ---
 
-## 📌 Informações do Ambiente
-- **Sistema Operacional:** Pop!_OS 24.04 LTS (x86_64)
-- **Ambiente de Trabalho:** COSMIC Desktop Environment (COSMIC Epoch 1.10.0+ / Wayland)
+## 📌 Environment Information
+- **Operating System:** Pop!_OS 24.04 LTS (x86_64)
+- **Desktop Environment:** COSMIC Desktop Environment (COSMIC Epoch 1.10.0+ / Wayland)
 - **Compositor:** `cosmic-comp` (Smithay / libinput)
-- **Kernel Linux:** `7.1.x-generic`
-- **Dispositivo:** Wacom Intuos Pro Small (Modelo: PTH-460)
+- **Linux Kernel:** `7.1.x-generic`
+- **Device:** Wacom Intuos Pro Small (Model: PTH-460)
   - **VID:PID via USB:** `056a:0392`
   - **VID:PID via Bluetooth:** `056a:0393`
-  - **MAC Bluetooth:** `00:11:22:33:44:55` (configurável via `MAC_WACOM_INTUOS` no `.env`)
+  - **Bluetooth MAC:** `00:11:22:33:44:55` (configurable via `MAC_WACOM_INTUOS` in `.env`)
 
 ---
 
-## 🔍 Histórico & Evolução
+## 🔍 History & Evolution
 
-### 1. Limitações Iniciais do OpenTabletDriver (OTD)
-* O OTD possuía um bug na biblioteca `HidSharp` no Linux onde conexões Bluetooth via `/dev/hidraw` falhavam com `DeviceIOException: No serial number`, limitando o funcionamento do driver apenas a conexões USB físicas.
-* Além disso, o OTD criava um bloqueio modprobe (`install wacom /usr/bin/true`) que impedia o kernel Linux de carregar seu driver oficial `wacom.ko`.
+### 1. Initial Limitations of OpenTabletDriver (OTD)
+* OTD had a bug in the `HidSharp` library on Linux where Bluetooth connections via `/dev/hidraw` failed with `DeviceIOException: No serial number`, limiting the driver to physical USB connections only.
+* In addition, OTD created a modprobe block (`install wacom /usr/bin/true`) that prevented the Linux kernel from loading its official `wacom.ko` driver.
 
-### 2. A Virada com o COSMIC Epoch 1.10.0
-* No release **COSMIC Epoch 1.10.0** (PR [#2220 do `cosmic-settings`](https://github.com/pop-os/cosmic-settings/pull/2220)), a System76 adicionou a primeira versão da página de configurações para mesas digitalizadoras (**Drawing Tablet**), permitindo mapear a área ativa da caneta para saídas específicas de vídeo (`map_to_output`) diretamente no `com.system76.CosmicComp`.
+### 2. The Turning Point with COSMIC Epoch 1.10.0
+* In the **COSMIC Epoch 1.10.0** release (PR [#2220 of `cosmic-settings`](https://github.com/pop-os/cosmic-settings/pull/2220)), System76 added the first version of the graphics tablet settings page (**Drawing Tablet**), allowing the active pen area to be mapped to specific display outputs (`map_to_output`) directly in `com.system76.CosmicComp`.
 
 ---
 
-## 🛠️ Solução Nativa Definitiva (Kernel wacom.ko + COSMIC Wayland)
+## 🛠️ Definitive Native Solution (Kernel wacom.ko + COSMIC Wayland)
 
-A mesa agora funciona **100% de forma nativa**, sem daemons em background, sem emuladores de terceiros e sem runtime .NET.
+The tablet now works **100% natively**, without background driver daemons, third-party emulators, or a .NET runtime.
 
-### 1. Desbloqueio do Kernel
-* Removido o bloqueio do `wacom.ko` mascarando `/usr/lib/modprobe.d/99-opentabletdriver.conf` com `/etc/modprobe.d/99-opentabletdriver.conf -> /dev/null`.
-* Carregamento do módulo `wacom` oficial, que reconhece nativamente os 3 nós de input:
-  * `Wacom Intuos Pro S Pen` (Caneta com 8191 níveis de pressão, tilt X/Y e botões).
-  * `Wacom Intuos Pro S Finger` (Touchpad multitoque nativo de até 10 dedos e gestos).
-  * `Wacom Intuos Pro S Pad` (Botões físicos ExpressKeys e Touch Ring).
+### 1. Kernel Unblocking
+* Removed the `wacom.ko` block by masking `/usr/lib/modprobe.d/99-opentabletdriver.conf` with `/etc/modprobe.d/99-opentabletdriver.conf -> /dev/null`.
+* Loaded the official `wacom` module, which natively recognizes all 3 input nodes:
+  * `Wacom Intuos Pro S Pen` (Pen with 8191 pressure levels, X/Y tilt, and buttons).
+  * `Wacom Intuos Pro S Finger` (Native multi-touch touchpad up to 10 fingers and gestures).
+  * `Wacom Intuos Pro S Pad` (Physical ExpressKeys buttons and Touch Ring).
 
-### 2. Regras de Permissão Udev
-Instaladas em `/etc/udev/rules.d/99-wacom-native.rules`:
+### 2. Udev Permission Rules
+Installed at `/etc/udev/rules.d/99-wacom-native.rules`:
 ```udev
 SUBSYSTEM=="input", ATTRS{idVendor}=="056a", TAG+="uaccess", MODE="0664", GROUP="input"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="056a", TAG+="uaccess", MODE="0664", GROUP="input"
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput", MODE="0660", GROUP="input"
 ```
 
-### 3. Configuração de Modo Canhoto e Mapeamento de Monitor
-Salva em `~/.config/cosmic/com.system76.CosmicComp/v1/input_devices`:
+### 3. Left-Handed Mode and Monitor Mapping Configuration
+Saved at `~/.config/cosmic/com.system76.CosmicComp/v1/input_devices`:
 ```rust
 {
     "Wacom Intuos Pro S Pen": (
@@ -60,40 +62,40 @@ Salva em `~/.config/cosmic/com.system76.CosmicComp/v1/input_devices`:
     ),
 }
 ```
-* **Caneta:** Proporção mapeada 1:1 para o monitor ultrawide `DP-1` com calibração e rastreamento estável.
-* **Touch com os dedos:** Configurado para `left_handed: true` e `rotation_angle: 180`, alinhando os gestos de toque com a mesa virada para canhotos.
+* **Pen:** Aspect ratio mapped 1:1 to the `DP-1` ultrawide monitor with stable calibration and tracking.
+* **Finger Touch:** Configured for `left_handed: true` and `rotation_angle: 180`, aligning touch gestures with the tablet rotated for left-handed use.
 
-### 4. Mapeamento das ExpressKeys & Touch Ring (Daemon UInput Nativo)
-Como o protocolo `zwp_tablet_pad_v2` do Wayland ainda não repassa atalhos arbitrários de ExpressKeys no COSMIC, um daemon leve em Python (`wacom-expresskeys-daemon.py`) roda sob o systemd do usuário (`wacom-expresskeys.service`), escutando `/dev/input/event*` (`Wacom Intuos Pro S Pad`) e injetando as teclas via `/dev/uinput`:
+### 4. ExpressKeys & Touch Ring Mapping (Native UInput Daemon)
+Because Wayland's `zwp_tablet_pad_v2` protocol does not yet forward arbitrary ExpressKeys shortcuts in COSMIC, a lightweight Python daemon (`wacom-expresskeys-daemon.py`) runs under user systemd (`wacom-expresskeys.service`), listening to `/dev/input/event*` (`Wacom Intuos Pro S Pad`) and injecting keys via `/dev/uinput`:
 
-#### 🎮 Botões Físicos (ExpressKeys - Modo Canhoto 180°)
-| Botão / ID | Ação Mapeada | Atalho Injetado | Finalidade |
+#### 🎮 Physical Buttons (ExpressKeys - Left-Handed 180° Mode)
+| Button / ID | Mapped Action | Injected Shortcut | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Botão 1** (`BTN_0`) | **Desfazer** | <kbd>Ctrl</kbd> + <kbd>Z</kbd> | Voltar última alteração |
-| **Botão 2** (`BTN_1`) | **Refazer** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Reaplicar alteração |
-| **Botão 3** (`BTN_2`) | **Pan / Hand Tool** | <kbd>Espaço</kbd> | Arrastar canvas / navegar pela tela |
-| **Botão 4** (`BTN_3`) | **Salvar** | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Salvar documento ou projeto |
-| **Botão 5** (`BTN_4`) | **Copiar** | <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copiar seleção para área de transferência |
-| **Botão 6** (`BTN_5`) | **Colar** | <kbd>Ctrl</kbd> + <kbd>V</kbd> | Colar da área de transferência |
+| **Button 1** (`BTN_0`) | **Undo** | <kbd>Ctrl</kbd> + <kbd>Z</kbd> | Revert last change |
+| **Button 2** (`BTN_1`) | **Redo** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Reapply change |
+| **Button 3** (`BTN_2`) | **Pan / Hand Tool** | <kbd>Space</kbd> | Drag canvas / pan across screen |
+| **Button 4** (`BTN_3`) | **Save** | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save document or project |
+| **Button 5** (`BTN_4`) | **Copy** | <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copy selection to clipboard |
+| **Button 6** (`BTN_5`) | **Paste** | <kbd>Ctrl</kbd> + <kbd>V</kbd> | Paste from clipboard |
 
-#### 🔄 Touch Ring (Anel de Toque)
-| Controle / Eixo | Ação Mapeada | Atalho Injetado | Finalidade |
+#### 🔄 Touch Ring
+| Control / Axis | Mapped Action | Injected Shortcut | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Giro Sentido Horário** | **Zoom In** | <kbd>Ctrl</kbd> + <kbd>+</kbd> | Aproximar zoom |
-| **Giro Sentido Anti-Horário** | **Zoom Out** | <kbd>Ctrl</kbd> + <kbd>-</kbd> | Afastar zoom |
-| **Botão Central** (`BTN_6`) | *(Livre / Reset)* | - | Uso auxiliar |
+| **Clockwise Rotation** | **Zoom In** | <kbd>Ctrl</kbd> + <kbd>+</kbd> | Zoom in |
+| **Counter-Clockwise Rotation** | **Zoom Out** | <kbd>Ctrl</kbd> + <kbd>-</kbd> | Zoom out |
+| **Center Button** (`BTN_6`) | *(Free / Reset)* | - | Auxiliary use |
 
-#### 🖊️ Botões da Caneta (Wacom Pro Pen 2)
-| Botão | Ação Nativa |
+#### 🖊️ Pen Buttons (Wacom Pro Pen 2)
+| Button | Native Action |
 | :--- | :--- |
-| **Ponta da Caneta** (`BTN_TOUCH`) | Clique Esquerdo (`Left Click`) |
-| **Botão Inferior** (`BTN_STYLUS`) | Clique Direito (`Right Click`) / Menu de contexto |
-| **Botão Superior** (`BTN_STYLUS2`) | Clique do Meio (`Middle Click`) / Pan |
+| **Pen Tip** (`BTN_TOUCH`) | Left Click |
+| **Lower Button** (`BTN_STYLUS`) | Right Click / Context menu |
+| **Upper Button** (`BTN_STYLUS2`) | Middle Click / Pan |
 
 ---
 
-## 📦 Automação no Repositório
-* Implementado no script oficial: [12_wacom_tablet.sh](../../scripts/12_wacom_tablet.sh).
-* Daemon de atalhos: [wacom-expresskeys-daemon.py](../../scripts/daemons/wacom-expresskeys-daemon.py).
-* Serviço systemd do usuário: [wacom-expresskeys.service](../../config/systemd/user/wacom-expresskeys.service).
-* Execução idempotente compatível com o assistente central `setup_popos.sh`.
+## 📦 Repository Automation
+* Implemented in the official script: [12_wacom_tablet.sh](../../scripts/12_wacom_tablet.sh).
+* Shortcut daemon: [wacom-expresskeys-daemon.py](../../scripts/daemons/wacom-expresskeys-daemon.py).
+* User systemd service: [wacom-expresskeys.service](../../config/systemd/user/wacom-expresskeys.service).
+* Idempotent execution compatible with the central `setup_popos.sh` wizard.

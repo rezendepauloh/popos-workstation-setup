@@ -1,82 +1,83 @@
-# 🪟 Guia de Otimização e Debloat da VM Windows 11 (WinApps)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](otimizacao_debloat_winapps_vm.pt-BR.md)
 
-Este documento descreve como reduzir o consumo de memória RAM, CPU e I/O de disco da máquina virtual Windows 11 utilizada pelo **WinApps** (`dockurr/windows` via Docker/KVM), removendo telemetrias invasivas, serviços desnecessários e bloatwares UWP da Microsoft sem prejudicar a experiência integrada do **Microsoft 365 (Office)**, **OneDrive** e **RemoteApp/RDP**.
+# 🪟 Windows 11 VM Optimization and Debloat Guide (WinApps)
 
----
-
-## 🎯 1. O Problema: Sobrecarga do Windows 11
-Por padrão, uma instalação limpa do Windows 11 executa em segundo plano:
-- **Telemetria e Diagnósticos Contínuos** (`DiagTrack`, `dmwappushservice`, `WerSvc`, `CEIP`).
-- **SuperFetch / SysMain**: Cache agressivo de memória na RAM que gera leituras/gravações contínuas desnecessárias no disco virtual em SSD do host Linux.
-- **Windows Search Indexer (`WSearch`)**: Indexação constante que consome ciclos de CPU na VM.
-- **Bloatwares UWP e Xbox Services**: Dezenas de pacotes e daemons em segundo plano (Xbox Gaming Overlay, Bing News, Clima, Clipchamp, TikTok, etc.).
-- **Pesquisas da Web (Bing) e Sugestões**: Conexões constantes à nuvem no Menu Iniciar.
-
-Em uma VM dedicada exclusivamente ao WinApps, esses recursos são dispensáveis e apenas degradam a performance do host.
+This document describes how to reduce RAM, CPU, and disk I/O consumption of the Windows 11 virtual machine used by **WinApps** (`dockurr/windows` via Docker/KVM), removing intrusive telemetry, unnecessary services, and Microsoft UWP bloatware without harming the integrated experience of **Microsoft 365 (Office)**, **OneDrive**, and **RemoteApp/RDP**.
 
 ---
 
-## 🛡️ 2. Princípios de Segurança do Script (O que é Preservado)
-O script de otimização foi projetado cirurgicamente para **NÃO QUEBRAR** o ecossistema do WinApps:
-- ✅ **Microsoft 365 (Word, Excel, PowerPoint, Outlook)**: Totalmente funcional.
-- ✅ **OneDrive Corporativo & Pessoal**: Sincronização, montagem e integração intocadas.
-- ✅ **Microsoft Edge WebView2 Runtime**: Preservado (obrigatório para autenticação moderna e login em contas Microsoft).
-- ✅ **Serviços RDP e RemoteApp**: Registry e conectividade RDP preservados para exibição seamless no Pop!_OS.
+## 🎯 1. The Problem: Windows 11 Overhead
+By default, a clean Windows 11 installation runs in the background:
+- **Continuous Telemetry and Diagnostics** (`DiagTrack`, `dmwappushservice`, `WerSvc`, `CEIP`).
+- **SuperFetch / SysMain**: Aggressive memory caching in RAM that generates continuous unnecessary reads/writes on the virtual disk stored on the Linux host SSD.
+- **Windows Search Indexer (`WSearch`)**: Constant indexing that consumes CPU cycles in the VM.
+- **UWP Bloatware and Xbox Services**: Dozens of background packages and daemons (Xbox Gaming Overlay, Bing News, Weather, Clipchamp, TikTok, etc.).
+- **Web Searches (Bing) and Suggestions**: Constant cloud connections in the Start Menu.
+
+In a VM dedicated exclusively to WinApps, these features are dispensable and only degrade host performance.
 
 ---
 
-## 📁 3. Localização dos Scripts no Repositório
-Os utilitários estão armazenados em:
+## 🛡️ 2. Script Safety Principles (What is Preserved)
+The optimization script was surgically designed **NOT TO BREAK** the WinApps ecosystem:
+- ✅ **Microsoft 365 (Word, Excel, PowerPoint, Outlook)**: Fully functional.
+- ✅ **Corporate & Personal OneDrive**: Sync, mounting, and integration untouched.
+- ✅ **Microsoft Edge WebView2 Runtime**: Preserved (mandatory for modern authentication and signing in to Microsoft accounts).
+- ✅ **RDP and RemoteApp Services**: Registry and RDP connectivity preserved for seamless display on Pop!_OS.
+
+---
+
+## 📁 3. Script Location in the Repository
+The utilities are stored in:
 ```text
 util/winapps/
-├── otimizar_winapps_vm.cmd   # Launcher em lote com elevação automática de Administrador
-└── otimizar_winapps_vm.ps1   # Script PowerShell de debloat e otimização
+├── otimizar_winapps_vm.cmd   # Batch launcher with automatic Administrator elevation
+└── otimizar_winapps_vm.ps1   # PowerShell debloat and optimization script
 ```
 
-Durante o provisionamento ou uso diário, esses arquivos podem ser copiados para a pasta compartilhada da VM (`~/Compartilhado_VM/`).
+During provisioning or daily use, these files can be copied to the VM shared folder (`~/Compartilhado_VM/`).
 
 ---
 
-## 🚀 4. Como Executar na Máquina Virtual Windows
+## 🚀 4. How to Run on the Windows Virtual Machine
 
-### Passo 1: Garantir que os arquivos estejam na pasta compartilhada
-Se os scripts ainda não estiverem em `~/Compartilhado_VM/`, execute no terminal do Pop!_OS:
+### Step 1: Ensure the files are in the shared folder
+If the scripts are not yet in `~/Compartilhado_VM/`, run in the Pop!_OS terminal:
 ```bash
 cp util/winapps/otimizar_winapps_vm.* ~/Compartilhado_VM/
 ```
 
-### Passo 2: Acessar a VM Windows
-Abra a interface gráfica web da VM:
+### Step 2: Access the Windows VM
+Open the VM's web GUI:
 ```bash
 winapps-vm web
-# Ou acesse no navegador: http://127.0.0.1:8006
+# Or open in your browser: http://127.0.0.1:8006
 ```
-*(Você também pode acessar via FreeRDP/Remmina se preferir).*
+*(You can also access via FreeRDP/Remmina if you prefer).*
 
-### Passo 3: Executar a Otimização
-1. No Windows, abra o **Explorador de Arquivos**.
-2. Navegue até o drive da pasta compartilhada (`shared` ou o atalho na rede).
-3. Dê **duplo clique** no arquivo:
+### Step 3: Run the Optimization
+1. In Windows, open **File Explorer**.
+2. Navigate to the shared folder drive (`shared` or the network shortcut).
+3. **Double-click** the file:
    ```text
    otimizar_winapps_vm.cmd
    ```
-4. Se o Controle de Conta de Usuário (UAC) solicitar permissão, clique em **Sim** (*Yes*).
-5. O script abrirá o terminal, aplicará todas as regras em 4 etapas rápidas e exibirá o resumo em verde.
-6. Pressione qualquer tecla para fechar a janela ao término.
+4. If User Account Control (UAC) prompts for permission, click **Yes**.
+5. The script will open the terminal, apply all rules in 4 quick steps, and display the summary in green.
+6. Press any key to close the window upon completion.
 
-### Passo 4: Reiniciar a VM
-Para que todas as desativações de serviços e tarefas agendadas tenham efeito completo, reinicie a VM:
-- Pelo Menu Iniciar do Windows: **Reiniciar**, ou
-- No terminal do Pop!_OS:
+### Step 4: Restart the VM
+For all service and scheduled task disablements to take full effect, restart the VM:
+- From the Windows Start Menu: **Restart**, or
+- In the Pop!_OS terminal:
   ```bash
   winapps-vm restart
   ```
 
 ---
 
-## 📊 5. Resultados Esperados
-- **Uso de RAM em Idle**: Redução de ~1.5 GB a 2 GB para valores abaixo de 1.8 GB - 2.2 GB.
-- **Uso de CPU em Repouso**: Estabilização entre 0% e 2%, eliminando picos causados pelo `DiagTrack` e `WSearch`.
-- **I/O de Disco no Host Linux**: Redução drástica de leituras e escritas no arquivo `data.img` do container dockurr/windows.
-- **Responsividade do WinApps**: Janelas do Word, Excel e OneDrive abrindo mais rapidamente no Pop!_OS (Wayland).
-
+## 📊 5. Expected Results
+- **Idle RAM Usage**: Reduction of ~1.5 GB to 2 GB down to values below 1.8 GB - 2.2 GB.
+- **Idle CPU Usage**: Stabilization between 0% and 2%, eliminating spikes caused by `DiagTrack` and `WSearch`.
+- **Linux Host Disk I/O**: Drastic reduction in reads and writes to the `data.img` file of the dockurr/windows container.
+- **WinApps Responsiveness**: Word, Excel, and OneDrive windows opening faster on Pop!_OS (Wayland).

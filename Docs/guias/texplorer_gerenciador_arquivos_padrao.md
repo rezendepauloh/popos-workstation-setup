@@ -1,63 +1,65 @@
-# ⚡ Guia de Configuração: TExplorer como Gerenciador de Arquivos Padrão (COSMIC Wayland)
+🌐 **Language / Idioma:** **English** | [Português (PT-BR)](texplorer_gerenciador_arquivos_padrao.pt-BR.md)
 
-Este documento descreve a migração do gerenciador de arquivos padrão no **Pop!_OS 24.04 LTS (COSMIC Desktop)** para o **TExplorer** (`Textic/TExplorer`, escrito em Rust + GPUI com aceleração por GPU), mantendo o **Nautilus** (`org.gnome.Nautilus`) e `gvfs-backends` instalados em segundo plano como fallback.
+# ⚡ Configuration Guide: TExplorer as Default File Manager (COSMIC Wayland)
 
----
-
-## 🎯 Upstream Integrado (v1.4.1+) & Correções Contribuídas
-
-O **TExplorer** oferece navegação acelerada por GPU, abas, modo *dual-pane* (split), QuickLook, Disk Space Analyzer, sincronização nativa de `GTK Bookmarks`, suporte nativo a **Português do Brasil (`pt-BR`)** e montagens GVFS/SMB/SFTP.
-
-Três correções desenvolvidas nesta workstation para **COSMIC Wayland** e **SMB no Linux** foram aceitas upstream no `Textic/TExplorer` (PR #38, a partir da `v1.2.1`), e o suporte a i18n + `pt-BR` foi integrado a partir da `v1.3.0` (Issue #39 / PR #41), dispensando patches locais na **`v1.4.1+`**:
-
-1. **Ícone do Remmina na Dock & falha ao restaurar após minimizar:**
-   * **Causa-raiz:** Em `crates/texplorer-app/src/main.rs` (`resolve_window_options`), o `WindowOptions` do GPUI não definia `app_id` (enviando `app_id = ""` ao compositor Wayland). Como `/var/lib/flatpak/exports/share/applications/org.remmina.Remmina.desktop` declara `StartupWMClass=` vazio, o COSMIC App List associava a janela do TExplorer ao Remmina, quebrando o ícone e o ciclo de minimizar/restaurar na Dock.
-   * **Correção aplicada:** Patch em `main.rs` definindo `app_id: Some("texplorer".into())` + override defensivo em `~/.local/share/applications/org.remmina.Remmina.desktop` com `StartupWMClass=org.remmina.Remmina`.
-2. **Reabertura de compartilhamentos SMB (OneDrive MPMS) tentando abrir caminho UNC do Windows:**
-   * **Causa-raiz:** Em `crates/texplorer-app/src/ui/workspace.rs` (`open_network_connection_target`), na primeira conexão o TExplorer monta o share via `gio mount` e abre `/run/user/$UID/gvfs/smb-share:...`. Na segunda vez (`already_connected == true`), o código passava `conn.host` (`\\172.20.0.2\onedrive-mpms`) direto para `Location::local(...)`, resultando em `No such file or directory (os error 2)`.
-   * **Correção aplicada:** Adicionada a função `resolve_smb_local_path()` em `crates/texplorer-platform/src/network_share.rs`, que resolve o caminho montado no GVFS no Linux sempre que o share já estiver conectado.
-3. **Autenticação SMB com usuário/senha falhando no `gio mount`:**
-   * **Causa-raiz:** Em `gvfs_connect()`, o TExplorer embute `user@` na URI (`smb://user@server/share`). Nesse formato, o `gio mount` solicita apenas `Domain [WORKGROUP]:` e `Password:`, mas o TExplorer enviava `user\n\npass\n` no `stdin` (jogando o usuário no campo *Domain* e uma senha vazia em *Password*).
-   * **Correção aplicada:** Patch em `gvfs_connect()` enviando apenas `\n` (Domain padrão) seguido de `{pass}\n` quando `user@` já está presente na URI.
+This document describes the migration of the default file manager on **Pop!_OS 24.04 LTS (COSMIC Desktop)** to **TExplorer** (`Textic/TExplorer`, written in Rust + GPUI with GPU acceleration), while keeping **Nautilus** (`org.gnome.Nautilus`) and `gvfs-backends` installed in the background as a fallback.
 
 ---
 
-## 🛠️ Arquitetura Integrada nos Scripts
+## 🎯 Integrated Upstream (v1.4.1+) & Contributed Fixes
+
+**TExplorer** offers GPU-accelerated navigation, tabs, *dual-pane* (split) mode, QuickLook, Disk Space Analyzer, native `GTK Bookmarks` synchronization, native **Brazilian Portuguese (`pt-BR`)** support, and GVFS/SMB/SFTP mounts.
+
+Three fixes developed on this workstation for **COSMIC Wayland** and **SMB on Linux** were accepted upstream in `Textic/TExplorer` (PR #38, starting from `v1.2.1`), and i18n + `pt-BR` support was integrated starting from `v1.3.0` (Issue #39 / PR #41), eliminating the need for local patches in **`v1.4.1+`**:
+
+1. **Remmina icon on the Dock & failure to restore after minimizing:**
+   * **Root cause:** In `crates/texplorer-app/src/main.rs` (`resolve_window_options`), GPUI's `WindowOptions` did not set `app_id` (sending `app_id = ""` to the Wayland compositor). Since `/var/lib/flatpak/exports/share/applications/org.remmina.Remmina.desktop` declares an empty `StartupWMClass=`, COSMIC App List associated the TExplorer window with Remmina, breaking the icon and the minimize/restore cycle on the Dock.
+   * **Applied fix:** Patch in `main.rs` setting `app_id: Some("texplorer".into())` + defensive override in `~/.local/share/applications/org.remmina.Remmina.desktop` with `StartupWMClass=org.remmina.Remmina`.
+2. **Reopening SMB shares (OneDrive MPMS) attempting to open a Windows UNC path:**
+   * **Root cause:** In `crates/texplorer-app/src/ui/workspace.rs` (`open_network_connection_target`), on the first connection TExplorer mounts the share via `gio mount` and opens `/run/user/$UID/gvfs/smb-share:...`. On the second attempt (`already_connected == true`), the code passed `conn.host` (`\\172.20.0.2\onedrive-mpms`) directly to `Location::local(...)`, resulting in `No such file or directory (os error 2)`.
+   * **Applied fix:** Added the `resolve_smb_local_path()` function in `crates/texplorer-platform/src/network_share.rs`, which resolves the GVFS-mounted path on Linux whenever the share is already connected.
+3. **SMB authentication with username/password failing in `gio mount`:**
+   * **Root cause:** In `gvfs_connect()`, TExplorer embeds `user@` in the URI (`smb://user@server/share`). In this format, `gio mount` only prompts for `Domain [WORKGROUP]:` and `Password:`, but TExplorer sent `user\n\npass\n` on `stdin` (putting the username in the *Domain* field and an empty password in *Password*).
+   * **Applied fix:** Patch in `gvfs_connect()` sending only `\n` (default Domain) followed by `{pass}\n` when `user@` is already present in the URI.
+
+---
+
+## 🛠️ Architecture Integrated into the Scripts
 
 1. **`util/texplorer/install_texplorer.sh`**:
-   * Instala o `.deb` oficial do `Textic/TExplorer` (fornecendo ícones e base `.desktop`).
-   * Clona a tag `v1.2.0`, aplica os dois patches acima automaticamente, compila `--release` via Cargo e instala o binário patcheado em `/usr/local/bin/texplorer`.
-   * Gera `~/.local/share/applications/texplorer.desktop` apontando para `/usr/local/bin/texplorer %F` e corrige o override do Remmina Flatpak.
+   * Installs the official `Textic/TExplorer` `.deb` (providing icons and `.desktop` base).
+   * Clones tag `v1.2.0`, applies the patches above automatically, compiles `--release` via Cargo, and installs the patched binary to `/usr/local/bin/texplorer`.
+   * Generates `~/.local/share/applications/texplorer.desktop` pointing to `/usr/local/bin/texplorer %F` and fixes the Remmina Flatpak override.
 2. **`scripts/06_softwares_workflow.sh`**:
-   * Invoca `util/texplorer/install_texplorer.sh` durante o provisionamento de workflow.
+   * Invokes `util/texplorer/install_texplorer.sh` during workflow provisioning.
 3. **`scripts/09_onlyoffice_padrao.sh`**:
-   * Define `texplorer.desktop` como padrão para `inode/directory` via `xdg-mime`, `gio mime`, `~/.config/mimeapps.list` e `~/.config/cosmic-mimeapps.list`.
+   * Sets `texplorer.desktop` as the default for `inode/directory` via `xdg-mime`, `gio mime`, `~/.config/mimeapps.list`, and `~/.config/cosmic-mimeapps.list`.
 4. **`scripts/13_kando_restore.sh`**:
-   * Mapeia os atalhos `Navegador de Arquivos` e `explorer` do Kando para `texplorer`.
+   * Maps Kando's `Navegador de Arquivos` and `explorer` shortcuts to `texplorer`.
 5. **`scripts/14_cosmic_theme_restore.sh`**:
-   * Adiciona `(appid: "texplorer", titles: [".*"])` em `tiling_exception_custom` (junto com Nautilus e COSMIC Files como fallback).
+   * Adds `(appid: "texplorer", titles: [".*"])` to `tiling_exception_custom` (alongside Nautilus and COSMIC Files as fallback).
 6. **`scripts/15_cosmic_menu_dock.sh`**:
-   * Fixa `"texplorer"` nos favoritos da Dock do COSMIC (`com.system76.CosmicAppList/v1/favorites`) e o exclui da pasta genérica de utilitários.
+   * Pins `"texplorer"` in the COSMIC Dock favorites (`com.system76.CosmicAppList/v1/favorites`) and excludes it from the generic utilities folder.
 7. **`scripts/26_winapps_office.sh` & Daemons (`onedrive-indicator.py`, `rclone-cloud-indicator.py`)**:
-   * Priorizam `texplorer` (com fallback para `nautilus` / `xdg-open`) ao abrir `~/OneDrive_MPMS` e pastas Rclone.
-   * Garantem o marcador `file://$HOME/OneDrive_MPMS OneDrive-MPMS` em `~/.config/gtk-3.0/bookmarks` (sincronizado automaticamente no *Quick Access* do TExplorer).
+   * Prioritize `texplorer` (with fallback to `nautilus` / `xdg-open`) when opening `~/OneDrive_MPMS` and Rclone folders.
+   * Ensure the `file://$HOME/OneDrive_MPMS OneDrive-MPMS` bookmark in `~/.config/gtk-3.0/bookmarks` (automatically synced in TExplorer's *Quick Access*).
 
 ---
 
-## 🚀 Comandos Úteis
+## 🚀 Useful Commands
 
 ```bash
-# Recompilar e reinstalar o TExplorer patcheado
+# Recompile and reinstall patched TExplorer
 ./util/texplorer/install_texplorer.sh --force
 
-# Sincronizar apenas os compartilhamentos SMB do Homelab (.env -> ~/.config/texplorer/config.toml)
+# Sync only Homelab SMB shares (.env -> ~/.config/texplorer/config.toml)
 ./util/texplorer/install_texplorer.sh --sync-smb-only
 
-# Validar o gerenciador de arquivos padrão do sistema
+# Validate the system's default file manager
 xdg-mime query default inode/directory
-# Saída esperada: texplorer.desktop
+# Expected output: texplorer.desktop
 
-# Validar qual binário está em uso
+# Validate which binary is in use
 which texplorer
-# Saída esperada: /usr/local/bin/texplorer
+# Expected output: /usr/local/bin/texplorer
 ```
