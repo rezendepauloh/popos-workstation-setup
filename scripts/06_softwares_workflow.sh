@@ -58,9 +58,9 @@ tray_items=10
 EOF
 chown -R "$REAL_USER:$REAL_USER" "$COPYQ_CONFIG_DIR" 2>/dev/null || true
 
-# 2. Configuração de Navegadores Web (Firefox Flatpak, Chrome e Brave)
-log_msg "INFO" "Garantindo transição do Firefox para Flatpak e removendo pacotes deb residuais..."
-sudo apt purge -y firefox firefox-locale-* 2>/dev/null || true
+# 2. Configuração de Navegadores Web (Firefox Flatpak, Chrome e Brave) e Transição LibreOffice -> Flatpak
+log_msg "INFO" "Garantindo transição do Firefox e LibreOffice para Flatpak e removendo pacotes deb residuais..."
+sudo apt purge -y firefox firefox-locale-* 'libreoffice*' 2>/dev/null || true
 sudo apt autoremove -y 2>/dev/null || true
 
 # Configura repositório oficial do Google Chrome caso não instalado
@@ -85,6 +85,7 @@ log_msg "INFO" "Configurando Flathub e instalando Flatpaks..."
 flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install -y --system flathub \
     org.mozilla.firefox \
+    org.libreoffice.LibreOffice \
     com.dropbox.Client \
     org.onlyoffice.desktopeditors \
     org.jellyfin.JellyfinDesktop \
