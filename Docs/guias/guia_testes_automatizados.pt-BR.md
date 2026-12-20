@@ -49,7 +49,8 @@ tests/
 │   ├── test_security_audit.py                     # Verificações de segurança estática (sem segredos/hardcodes)
 │   ├── test_tv_diagnostics.py                     # Diagnóstico de Smart TVs (Samsung Tizen & SEMP Google TV)
 │   ├── test_versioning.py                         # Padronização SemVer (VERSION), manifestos e working tree
-│   └── test_workstation_hub.py                    # Integridade estrutural e contratos do workstation-hub
+│   ├── test_workstation_hub.py                    # Integridade estrutural e contratos do workstation-hub
+│   └── test_printer_service.py                    # Integração da aba Impressora & Scanner no workstation-hub
 └── integration/                                   # Testes de contrato entre orquestrador, módulos e configs
     ├── test_orchestrator_and_modules.py           # Sincronia entre setup_popos.sh (MODULES) e scripts/XX_*.sh
     └── test_workflow_espanso_kando.py             # Regras JSON/RON do Kando (useFixedPosition: false) e Espanso

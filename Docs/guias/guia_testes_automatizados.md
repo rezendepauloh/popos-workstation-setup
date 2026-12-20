@@ -49,7 +49,8 @@ tests/
 │   ├── test_security_audit.py                     # Static security checks (no secrets/hardcodes)
 │   ├── test_tv_diagnostics.py                     # Smart TV diagnostics (Samsung Tizen & SEMP Google TV)
 │   ├── test_versioning.py                         # SemVer standardization (VERSION), manifests, and working tree
-│   └── test_workstation_hub.py                    # Structural integrity and contracts of workstation-hub
+│   ├── test_workstation_hub.py                    # Structural integrity and contracts of workstation-hub
+│   └── test_printer_service.py                    # Printer & Scanner tab integration in workstation-hub
 └── integration/                                   # Contract tests between orchestrator, modules, and configs
     ├── test_orchestrator_and_modules.py           # Sync between setup_popos.sh (MODULES) and scripts/XX_*.sh
     └── test_workflow_espanso_kando.py             # Kando (useFixedPosition: false) and Espanso JSON/RON rules

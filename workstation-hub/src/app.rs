@@ -54,6 +54,7 @@ pub enum Page {
     System,
     Daemons,
     PanelTray,
+    Printer,
     Docker,
     WinApps,
     Homelab,
@@ -318,12 +319,23 @@ pub enum Message {
     // Navigation helper
     NavigateTo(Page),
     DismissBanner,
+
+    // Printer Tab
+    PrinterRefresh,
+    PrinterLoaded(crate::services::printer_service::PrinterSnapshot),
+    PrinterSetDefault(String),
+    PrinterCancelJob(String),
+    PrinterTestPage(String),
+    PrinterOpenScanner,
+    PrinterActionDone(Result<String, String>),
 }
 
 pub struct AppModel {
     pub selected_daemon_logs_id: Option<String>,
     pub daemon_logs_text: Option<String>,
     pub daemon_feedback: Option<(bool, String)>,
+    pub printer_snapshot: crate::services::printer_service::PrinterSnapshot,
+    pub printer_loading: bool,
     core: cosmic::Core,
     context_page: ContextPage,
     about: About,
@@ -462,6 +474,10 @@ impl cosmic::Application for AppModel {
             .text("Painel & Tray")
             .data::<Page>(Page::PanelTray)
             .icon(icon::from_name("view-grid-symbolic"));
+        nav.insert()
+            .text("Impressora")
+            .data::<Page>(Page::Printer)
+            .icon(icon::from_name("printer-symbolic"));
         nav.insert()
             .text("Docker (Pop!_OS)")
             .data::<Page>(Page::Docker)
@@ -606,6 +622,8 @@ impl cosmic::Application for AppModel {
             tv_diag_app_search: String::new(),
             tv_diag_app_filter: TvAppFilter::All,
             tv_diag_package_input: String::new(),
+            printer_snapshot: crate::services::printer_service::PrinterSnapshot::default(),
+            printer_loading: false,
         };
 
         app.load_env_for_target(EnvTarget::Popos);
@@ -2833,6 +2851,77 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
             Message::DismissBanner => {
                 self.banner_notice = None;
             }
+            Message::PrinterRefresh => {
+                self.printer_loading = true;
+                let env_map: std::collections::BTreeMap<String, String> = self
+                    .env_entries
+                    .iter()
+                    .map(|e| (e.key.clone(), e.value.clone()))
+                    .collect();
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::printer_service::collect_printer_snapshot(&env_map)
+                        })
+                        .await
+                        .unwrap_or_default()
+                    },
+                    |snap| cosmic::Action::App(Message::PrinterLoaded(snap)),
+                );
+            }
+            Message::PrinterLoaded(snap) => {
+                self.printer_snapshot = snap;
+                self.printer_loading = false;
+            }
+            Message::PrinterSetDefault(queue) => {
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::printer_service::set_default_printer(&queue)
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    |res| cosmic::Action::App(Message::PrinterActionDone(res)),
+                );
+            }
+            Message::PrinterCancelJob(job_id) => {
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::printer_service::cancel_job(&job_id)
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    |res| cosmic::Action::App(Message::PrinterActionDone(res)),
+                );
+            }
+            Message::PrinterTestPage(queue) => {
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::services::printer_service::print_test_page(&queue)
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    |res| cosmic::Action::App(Message::PrinterActionDone(res)),
+                );
+            }
+            Message::PrinterOpenScanner => {
+                let res = crate::services::printer_service::open_scanner();
+                if let Err(e) = res {
+                    self.banner_notice = Some((e, false));
+                }
+            }
+            Message::PrinterActionDone(res) => {
+                match res {
+                    Ok(msg) => self.banner_notice = Some((msg, true)),
+                    Err(e) => self.banner_notice = Some((e, false)),
+                }
+                return self.update(Message::PrinterRefresh);
+            }
         }
         Task::none()
     }
@@ -2849,6 +2938,7 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
             Page::System => views::system::view(self),
             Page::Daemons => views::daemons::view(self),
             Page::PanelTray => views::panel_tray::view(self),
+            Page::Printer => views::printer::view(&self.printer_snapshot, self.printer_loading),
             Page::Docker => views::docker::view(self),
             Page::WinApps => views::winapps::view(self),
             Page::Homelab => views::homelab::view(self),

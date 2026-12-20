@@ -33,6 +33,7 @@ Docs/
 │   ├── daemons_hub.pt-BR.md                                # Painel de Daemons & Patches no Workstation Hub
 │   ├── controle_remoto_dispositivos_rede.pt-BR.md          # Controle remoto Windows 11, Android (ADB/scrcpy), Samsung e HA/Alexa
 │   ├── diagnostico_gerenciamento_smart_tvs.pt-BR.md        # Diagnóstico, apps e sideload para Samsung Tizen & SEMP Google TV
+│   ├── printer-and-scanner.pt-BR.md                        # Impressora em rede (Epson EcoTank L4360), scanner SANE e tinta via IPP
 │   └── guia_testes_automatizados.pt-BR.md                  # Suíte de testes automatizados (Python, Docker sandbox e Rust)
 │
 ├── 🚨 issues/                                        # Diagnósticos aprofundados, bugs upstream & soluções

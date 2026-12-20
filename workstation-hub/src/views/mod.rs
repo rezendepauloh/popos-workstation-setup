@@ -7,6 +7,7 @@ pub mod homelab;
 pub mod logs;
 pub mod network;
 pub mod panel_tray;
+pub mod printer;
 pub mod remote;
 pub mod settings;
 pub mod setup;

@@ -33,6 +33,7 @@ Docs/
 │   ├── daemons_hub.md                                # Daemons & Patches panel in Workstation Hub
 │   ├── controle_remoto_dispositivos_rede.md          # Remote control for Windows 11, Android (ADB/scrcpy), Samsung, and HA/Alexa
 │   ├── diagnostico_gerenciamento_smart_tvs.md        # Diagnostics, apps, and sideloading for Samsung Tizen & SEMP Google TV
+│   ├── printer-and-scanner.md                        # Network printer (Epson EcoTank L4360), SANE scanner & IPP ink levels
 │   └── guia_testes_automatizados.md                  # Automated test suite (Python, Docker sandbox, and Rust)
 │
 ├── 🚨 issues/                                        # Deep diagnostics, upstream bugs & solutions

@@ -131,6 +131,11 @@
 * **GIMP com PhotoGIMP:** Interface gráfica espelhada no Adobe Photoshop com todos os atalhos clássicos.
 * **Gravador de Tela Nativo (Kooha):** Captura em alta taxa de quadros (MP4/WebM) via atalho global e integração com Kando.
 
+### 9. Impressora e Scanner (Workstation Hub)
+* **Impressão e Scanner em Rede Driverless (Epson EcoTank L4360):** Detecção automática via CUPS / IPP Everywhere (`cups-browsed`, fallback `printer-driver-escpr`) e SANE / eSCL (`sane-airscan`, **Document Scanner** / `simple-scan`).
+* **Workstation Hub — Aba Impressora:** Aba nativa COSMIC ([`workstation-hub/src/views/printer.rs`](workstation-hub/src/views/printer.rs)) com níveis de tinta em tempo real via IPP (`marker-names`, `marker-colors`, `marker-levels`, `marker-low-levels`), fila de impressão CUPS ativa com cancelamento em um clique, lista de scanners SANE e ações rápidas (definir como impressora padrão, página de teste, painel web da impressora e interface CUPS).
+* **Configuração & Docs:** Variáveis opcionais no `.env` (`PRINTER_LABEL`, `PRINTER_QUEUE`, `PRINTER_HOST`, `PRINTER_IPP_URI`), documentadas em [`Docs/guias/printer-and-scanner.pt-BR.md`](Docs/guias/printer-and-scanner.pt-BR.md), com testes em `tests/unit/test_printer_service.py` e `workstation-hub/tests/printer_service.rs`.
+
 ---
 
 ## 🏗️ Estrutura do Repositório & Módulos
