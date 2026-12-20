@@ -1,6 +1,6 @@
 #!/bin/bash
 # ==============================================================================
-# Módulo 24: Editores Profissionais de PDF (Substituído pelo PDFCraft)
+# Módulo 24: Editores e Leitores de PDF (Okular Flatpak)
 # ==============================================================================
 
 set -e
@@ -14,8 +14,17 @@ if check_flag "$FLAG_NAME" "$@"; then
     exit 0
 fi
 
-log_msg "HEADER" "24. EDITORES DE PDF (PDFCRAFT)"
-log_msg "INFO" "Okular e Master PDF Editor 5 foram removidos do provisionamento (substituídos pelo PDFCraft)."
+log_msg "HEADER" "24. EDITORES E LEITORES DE PDF (OKULAR FLATPAK)"
+log_msg "INFO" "Master PDF Editor 5 foi substituído pelo PDFCraft; mantendo Okular (Flatpak) para leitura técnica e extração/cópia de tabelas em PDFs."
+
+if sudo -u "$REAL_USER" flatpak info org.kde.okular >/dev/null 2>&1 || flatpak info org.kde.okular >/dev/null 2>&1; then
+    log_msg "INFO" "Okular (org.kde.okular) já está instalado via Flatpak."
+else
+    log_msg "INFO" "Instalando Okular (org.kde.okular) via Flatpak (--user)..."
+    sudo -u "$REAL_USER" flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    sudo -u "$REAL_USER" flatpak install -y --user flathub org.kde.okular \
+        || flatpak install -y --system flathub org.kde.okular
+fi
 
 set_flag "$FLAG_NAME"
 log_msg "SUCCESS" "Módulo 24 concluído."

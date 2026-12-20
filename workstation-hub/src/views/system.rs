@@ -412,8 +412,8 @@ pub fn view(app: &AppModel) -> Element<'_, Message> {
                     )
                     .into(),
                     ui::btn_suggested(
-                        "Verificar & Sincronizar disk3 -> Backups_Homelab",
-                        Message::RunSystemAction("sync_homelab_disk3".to_string()),
+                        "Verificar & Sincronizar NVMe (/data/backups) -> Backups_Homelab",
+                        Message::RunSystemAction("sync_homelab_nvme".to_string()),
                     )
                     .into(),
                 ]))

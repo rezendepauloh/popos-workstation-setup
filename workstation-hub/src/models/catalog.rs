@@ -244,7 +244,7 @@ pub const SETUP_MODULES: &[SetupModuleInfo] = &[
         id: "24",
         filename: "24_pdf_editors.sh",
         flag_name: "PDF_EDITORS_OKULAR_MASTER",
-        title: "Editores de PDF (Master PDF, Okular, Stirling)",
+        title: "Editores de PDF (Master PDF, Okular)",
         description: "Suíte avançada de edição, visualização, divisão e OCR de PDFs.",
         category: SetupCategory::Productivity,
         requires_root: true,
@@ -585,7 +585,7 @@ pub const HOMELAB_UTIL_ACTIONS: &[ScriptActionSpec] = &[
     },
     ScriptActionSpec {
         id: "hl_backups_check",
-        title: "Auditar Backups (disk3 ↔ Pop!_OS)",
+        title: "Auditar Backups (NVMe ↔ Pop!_OS)",
         subtitle: "Verifica integridade dos dumps SQL e pastas sem transferir dados (--check).",
         group: "Backups & Rollback",
         rel_path: "scripts/utils/homelab_auditar_e_sincronizar_backups.sh",

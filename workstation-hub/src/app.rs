@@ -1853,13 +1853,13 @@ print(f"[OK] Container '{cname}' atualizado e recriado com sucesso.")
                             "TS=$(date +%Y%m%d_%H%M%S) && ARC=/tmp/cosmic-config-$TS.tar.gz && tar -czf \"$ARC\" -C \"$HOME/.config\" cosmic && echo \"[INFO] Arquivo criado: $ARC\" && rclone copy \"$ARC\" gdrive_pessoal:Backups_PopOS/cosmic/ --progress && rm -f \"$ARC\" && echo \"[OK] Backup COSMIC enviado para gdrive_pessoal:Backups_PopOS/cosmic/\"".into(),
                         ],
                     ),
-                    "sync_homelab_disk3" => (
-                        "Homelab: Verificar Daemon & Sincronizar disk3".into(),
+                    "sync_homelab_nvme" | "sync_homelab_disk3" => (
+                        "Homelab: Verificar Daemon & Sincronizar NVMe (/data/backups)".into(),
                         "bash",
                         vec![
                             "-lc".into(),
                             format!(
-                                "echo '[INFO] Verificando serviços/timers de backup...' && systemctl --user list-timers --all | grep -iE 'homelab|backup|umbrel' || true; mkdir -p /mnt/storage_930/Backups_Homelab && rsync -avh --delete --progress {homelab_user}@{homelab_host}:/mnt/disk3/backups/ /mnt/storage_930/Backups_Homelab/ && echo '[OK] Sincronização concluída em /mnt/storage_930/Backups_Homelab/'"
+                                "echo '[INFO] Verificando serviços/timers de backup...' && systemctl --user list-timers --all | grep -iE 'homelab|backup|umbrel' || true; mkdir -p /mnt/storage_930/Backups_Homelab && rsync -avh --delete --progress {homelab_user}@{homelab_host}:/data/backups/ /mnt/storage_930/Backups_Homelab/ && echo '[OK] Sincronização concluída em /mnt/storage_930/Backups_Homelab/'"
                             ),
                         ],
                     ),

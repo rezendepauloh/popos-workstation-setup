@@ -81,9 +81,6 @@
   * Sincronização automatizada em `~/.config/mimeapps.list` e `~/.config/cosmic-mimeapps.list`.
 
 ### 4. Ferramentas Avançadas de PDF
-* **Stirling-PDF (Self-Hosted Docker WebApp):**
-  * Servidor web local de ferramentas completas para PDF (mesclagem, compressão, divisão, conversão, OCR, assinatura e remoção de senhas) executando sob demanda em contêiner Docker (`frooodle/s-pdf`).
-  * Lançador integrado no menu COSMIC em janela de aplicativo nativo (PWA) via script `~/.local/bin/stirling-pdf-launcher`.
 * **PDFsam (Basic & Visual):**
   * Divisão, junção, rotação e reorganização visual de páginas de documentos PDF integrada ao menu de produtividade.
 * **Master PDF Editor 5 & Okular:**
@@ -331,7 +328,6 @@ Este ecossistema de provisionamento é construído sobre projetos de código abe
 | :--- | :--- | :--- |
 | **System76 COSMIC Desktop** | Ambiente de desktop de próxima geração em Rust (`cosmic-comp`, `cosmic-settings`, `cosmic-panel`, `cosmic-files`) | [pop-os/cosmic-epoch](https://github.com/pop-os/cosmic-epoch) |
 | **ArtCraft Suite** | Suíte moderna de produtividade documental (WordCraft, GridCraft, DeckCraft e Launcher) | [ArtCraft Suite](https://getartcraft.com/) |
-| **Stirling-PDF** | Central robusta self-hosted para manipulação, conversão, OCR e assinatura de PDFs | [Stirling-Tools/Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF) |
 | **PDFsam (Basic & Visual)** | Divisão, mesclagem e rotação visual intuitiva de páginas em documentos PDF | [torakiki/pdfsam](https://github.com/torakiki/pdfsam) |
 | **Master PDF Editor** | Editor avançado para criação e modificação direta de conteúdo e anotações em PDFs | [Code Industry Master PDF](https://code-industry.net/masterpdfeditor/) |
 | **Okular** | Leitor de documentos universal da comunidade KDE com suporte avançado a marcadores | [KDE/okular](https://invent.kde.org/graphics/okular) |
