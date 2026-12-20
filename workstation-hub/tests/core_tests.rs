@@ -74,6 +74,8 @@ fn test_catalog_has_all_28_modules_and_valid_filenames() {
     }
     assert!(!LOCAL_UTIL_ACTIONS.is_empty());
     assert!(!HOMELAB_UTIL_ACTIONS.is_empty());
+    assert!(HOMELAB_UTIL_ACTIONS.iter().any(|a| a.id == "hl_reparar_zrok_check"));
+    assert!(HOMELAB_UTIL_ACTIONS.iter().any(|a| a.id == "hl_reparar_zrok_repair"));
     assert_eq!(HOMELAB_SETUP_MODULES.len(), 7);
     assert_eq!(HOMELAB_WEB_SERVICES.len(), 22);
 }
